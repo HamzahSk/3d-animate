@@ -8,6 +8,8 @@ Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang
 - `render_animation.py` - script Python fallback untuk render animasi cube (matplotlib + ffmpeg)
 - `walking-person.mp4` - animasi orang berjalan (3 detik, 960x540, 30fps)
 - `render_walk.py` - script Python untuk render animasi orang berjalan
+- `transistor-preview.mp4` - preview 30 detik "Rahasia di Balik Chip — Apa Itu Transistor?" (silent, 960x540, 24fps)
+- `render_transistor_preview.py` - script Python/Pillow untuk render preview transistor (Tansi, Base/Collector/Emitter, saklar ON/OFF, amplifier)
 - `scripts/render_blender.py` - script Blender (headless) untuk render animasi cube 3D
 - `rust/animgen/` - helper CLI Rust sederhana (metadata/config animasi)
 - `.opencode/skills/blender-rust/` - skill OpenCode untuk workflow Blender + Rust
@@ -23,6 +25,13 @@ ffmpeg -y -framerate 30 -i frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -
 ```bash
 python3 render_walk.py
 ffmpeg -y -framerate 30 -i frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 22 walking-person.mp4
+```
+
+Preview transistor 30 detik:
+
+```bash
+python3 render_transistor_preview.py
+ffmpeg -y -framerate 24 -i frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 22 transistor-preview.mp4
 ```
 
 ## Render dengan Blender (headless)

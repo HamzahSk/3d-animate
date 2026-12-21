@@ -19,6 +19,12 @@ Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang
 - `remotion/` - project Remotion untuk animasi sinematik kucing menangkap cicak (720×1280, 10 detik, 30 fps; foley CC0 dan vokalisasi kucing sintetis lokal)
 - `.github/workflows/remotion-render.yml` - GitHub Actions untuk type-check, render video, dan upload artifact
 - `.github/workflows/opencode-animation.yml` - GitHub Actions workflow untuk menjalankan OpenCode
+- `.opencode/skills/lemo-opuscar/` - skill **Lemo-Opuscar** (99 gaya film yang dibuat murni dengan kode), diinstal dari [lemomo-ai/lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)
+- `plugins/lemo-opuscar/` + `.claude-plugin/marketplace.json` - plugin Claude Code yang setara (marketplace `lemolab`)
+- `lemo-opuscar/` - library gaya yang diunduh oleh skill (di-ignore Git; lihat `scripts/setup-lemo-opuscar.sh`)
+- `films/kucing-senja/` - film uji **Kucing Senja** (gaya *Silhouette Rhythm*, 24 detik, 1920×1080, 30 fps; hasil: `films/kucing-senja/kucing-senja.mp4`)
+- `scripts/lemo-env.sh`, `scripts/setup-lemo-opuscar.sh` - environment + instalasi ulang pipeline Lemo-Opuscar di sandbox ini
+- `vendor/` - ffmpeg 9 statis, shim `ffprobe`, dan library NSS untuk headless Chromium (di-ignore Git)
 
 ## Render lokal (fallback Python)
 
@@ -101,3 +107,34 @@ npm run normalize:blackhole
 ```
 
 MP4 hasil render tersimpan di `remotion/out/black-hole-what-happens.mp4`; subtitle sidecar tersedia di `remotion/public/subtitles/black-hole-id.srt`. Musik ambient dibuat lokal; efek CC0 memiliki provenance di `remotion/BLACK-HOLE.md`. Workflow `.github/workflows/black-hole-render.yml` menguji durasi, portrait, frame rate, audio dan loudness, lalu mengunggah video terpisah dari inspection frames.
+
+## Lemo-Opuscar: film yang digambar dengan kode
+
+[Lemo-Opuscar](https://github.com/lemomo-ai/lemo-opuscar) adalah library 99 "gaya film" untuk agent: setiap gaya adalah prompt gaya + toolchain bersama, dan agent-lah yang menyutradarai, menggambar, membuat skor, dan mencampur filmnya — semuanya lewat kode, tanpa model video, tanpa stok foto.
+
+Skill dan plugin-nya sudah terpasang di repo:
+
+- `.opencode/skills/lemo-opuscar/` — skill OpenCode (`SKILL.md` + `scripts/setup.sh`).
+- `plugins/lemo-opuscar/` + `.claude-plugin/marketplace.json` — plugin Claude Code (marketplace `lemolab`), bisa diinstal dengan `claude plugin marketplace add lemomo-ai/lemo-opuscar`.
+
+Library gaya itu sendiri tidak di-commit; skill mengunduhnya saat pertama dipakai. Di sandbox ini sandbox network hanya mengizinkan GitHub/npm/PyPI, jadi library disimpan lokal di `lemo-opuscar/` (sparse clone: panduan, `core/`, dan semua `STYLE.md`) dan binary pendukung di `vendor/`. Keduanya di-ignore Git.
+
+```bash
+sh scripts/setup-lemo-opuscar.sh          # library + ffmpeg 9 + headless Chromium + venv
+eval "$(sh scripts/lemo-env.sh)"          # ffmpeg, browser, LIB, LD_LIBRARY_PATH
+```
+
+`scripts/lemo-env.sh` menyiapkan `PATH` (ffmpeg 9 statis dari wheel `imageio-ffmpeg`), `PLAYWRIGHT_CHROME` (Chromium dari paket npm `@sparticuz/chromium`), `LD_LIBRARY_PATH` (library NSS Amazon Linux 2023), `LEMO_ANGLE=swiftshader`, dan `LEMO_OPUSCAR_HOME`. `vendor/ffmpeg/bin/ffprobe` adalah shim kecil karena build ffmpeg statis tidak menyertakan ffprobe; `core/render/mux.sh` hanya menanyakan `stream=codec_type` dan `format=duration`.
+
+### Film uji: Kucing Senja
+
+`films/kucing-senja/` adalah film percobaan untuk menguji skill + plugin ini end-to-end. Gaya **Silhouette Rhythm**: seekor kucing berjalan di garis air pada senja, membeku di satu ketukan, menerkam, lalu melewati cakram matahari — murni Canvas 2D, 24 detik, 1920×1080, 30 fps, 100 BPM.
+
+```bash
+eval "$(sh scripts/lemo-env.sh)"
+sh films/kucing-senja/build.sh           # sumber → kucing-senja.mp4
+```
+
+Yang dihasilkan: `kucing-senja.mp4` (−14 LUFS), `poster.jpg`, `subtitles_id.srt` (subtitle ditembakkan ke gambar, jadi sidecar-nya `subtitles_<lang>.srt`), `TREATMENT.md`, `CREDITS`, dan `build.sh` satu perintah. Semua suara (marimba, bass, shaker, foley air) disintesis lokal dengan numpy — tidak ada sample library, unduhan, atau API key. `node core/render/readcheck.mjs films/kucing-senja` dipakai untuk memeriksa waktu baca tiap teks (semua lolos).
+
+Untuk memeriksa bentuk kucing sendiri: `node core/render/still.mjs films/kucing-senja 0 --q sheet=walk` (juga `stalk`, `pounce`, `carry`).

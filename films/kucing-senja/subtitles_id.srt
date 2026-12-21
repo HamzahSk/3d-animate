@@ -1,0 +1,19 @@
+1
+00:00:01,200 --> 00:00:05,000
+Pada senja, di tepi air yang tenang,
+
+2
+00:00:05,400 --> 00:00:09,600
+seekor kucing berjalan menyusuri tepian.
+
+3
+00:00:10,200 --> 00:00:14,200
+Ia berhenti. Sesuatu bergerak di air.
+
+4
+00:00:16,000 --> 00:00:20,200
+Dengan satu lompatan, ia menangkapnya.
+
+5
+00:00:20,800 --> 00:00:23,800
+Dan senja pun berakhir.

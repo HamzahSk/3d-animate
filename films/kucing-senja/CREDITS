@@ -1,0 +1,35 @@
+Kucing Senja — credits
+
+Film made entirely in code: every frame is drawn by films/kucing-senja/main.js and every sound is
+synthesised by films/kucing-senja/mix.py. No video generation, no stock footage, no sample
+libraries, no downloads at render time.
+
+Third-party material in the film
+--------------------------------
+
+- Typefaces, from the Lemo-Opuscar library's core/fonts (OFL, https://openfontlicense.org):
+  - Lilita One — title. Copyright (c) 2011, Eduardo Tunni (http://www.tipo.net.ar). SIL Open Font
+    License 1.1. See lemo-opuscar/core/fonts/OFL.md.
+  - Fredoka (weights 500, 600) — the printed words. Copyright (c) 2011-2022, Milena Brandao,
+    Pawel Widomka, Rodrigo Fuenzalida. SIL Open Font License 1.1.
+  Subset files are served from the library; no font file is modified.
+
+- Lemo-Opuscar library (the style prompt for Silhouette Rhythm, the render/mix toolchain in
+  core/, and the guides AGENTS.md / DIRECTOR.md / TECHNIQUE.md). MIT for the code, CC BY-NC 4.0 for
+  the docs. https://github.com/lemomo-ai/lemo-opuscar — vendored locally at lemo-opuscar/.
+
+Tooling (not part of the picture, but used to make it)
+------------------------------------------------------
+
+- ffmpeg 9.0.2, a static build from the imageio-ffmpeg wheel (GPL v2+ with libx264). Used for the
+  frame encode, the loudness normalisation and the mux. https://ffmpeg.org
+- ffprobe — not shipped by that build; vendor/ffmpeg/bin/ffprobe is a small shim that answers the
+  two queries core/render/mux.sh makes, by reading ffmpeg's own input report.
+- Chromium 158 headless, from the @sparticuz/chromium npm package, with the Amazon Linux 2023 NSS
+  libraries it needs (vendor/al2023/lib). Used only to rasterise the page.
+- numpy, scipy, soundfile, soxr, pillow, fonttools — Python, from PyPI.
+
+Everything else in the film — the cat, the fish, the sky, the score, the foley — is original code
+written for this film, and is released under the MIT License like the rest of this repository.
+
+You are responsible for the materials you use in it.

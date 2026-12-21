@@ -8,3 +8,20 @@ __pycache__/
 
 # Rust
 rust/**/target/
+
+# Lemo-Opuscar: the downloaded style library, its venv/node_modules, and the
+# sandbox-local ffmpeg + browser binaries (reinstall with scripts/setup-lemo-opuscar.sh).
+# Anchored to the repo root so the vendored skill/plugin folders named "lemo-opuscar"
+# (.opencode/skills/lemo-opuscar, plugins/lemo-opuscar) are still tracked.
+/lemo-opuscar/
+/vendor/
+
+# Films are rendered by GitHub Actions and delivered as artifacts, never committed
+*.mp4
+
+# Film render intermediates (the film's sources are kept)
+films/*/out/
+films/*/stills/
+films/*/events.json
+films/*/timeline.json
+films/*/cues.json

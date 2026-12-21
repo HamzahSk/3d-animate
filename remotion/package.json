@@ -1,0 +1,26 @@
+{
+  "name": "cat-gecko-remotion-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A short Remotion test animation: a playful cat catches a gecko.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts CatCicak out/cat-catching-gecko.mp4 --codec h264 --crf 18",
+    "normalize": "node scripts/normalize-audio.mjs",
+    "still": "remotion still src/index.ts CatCicak out/check.png --frame 50 --overwrite",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.7",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "semver": "7.8.6"
+  }
+}

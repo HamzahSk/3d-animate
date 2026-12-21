@@ -1,0 +1,104 @@
+name: Quantum Computer Short
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "remotion/src/scenes/Quantum.tsx"
+      - "remotion/src/quantum-entry.tsx"
+      - "remotion/public/audio/quantum-voice/**"
+      - "remotion/public/subtitles/quantum-id.srt"
+      - "remotion/scripts/fit-voice.mjs"
+      - "remotion/scripts/normalize-quantum-audio.mjs"
+      - ".github/workflows/quantum-video-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render-quantum:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: remotion
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check compositions
+        run: npm run typecheck
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Fit narration clips to the timeline
+        run: node scripts/fit-voice.mjs
+
+      - name: Ensure Remotion browser
+        run: npx remotion browser ensure
+
+      - name: Render video and portrait inspection frames
+        run: |
+          npx remotion render src/quantum-entry.tsx QuantumSpeedVideo out/quantum-computer-fast.mp4 --codec h264 --crf 18 --concurrency=2
+          node scripts/normalize-quantum-audio.mjs
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-hook.png --frame 150 --overwrite
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-bits-qubits.png --frame 550 --overwrite
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-amplitudes.png --frame 1080 --overwrite
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-entanglement.png --frame 1620 --overwrite
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-limits.png --frame 2150 --overwrite
+          npx remotion still src/quantum-entry.tsx QuantumSpeedVideo out/quantum-ending.png --frame 2550 --overwrite
+
+      - name: Verify duration, portrait format, frame rate, and audio
+        run: |
+          probe=out/quantum-computer-fast.mp4
+          fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of csv=p=0 "$probe")
+          dimensions=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=x "$probe")
+          duration=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$probe")
+          audio=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$probe")
+          echo "fps=$fps dimensions=$dimensions duration=$duration audio=$audio"
+          test "$fps" = "30/1"
+          test "$dimensions" = "1080x1920"
+          test "$audio" = "audio"
+          python3 - "$duration" <<'PY'
+          import sys
+          duration = float(sys.argv[1])
+          assert abs(duration - 90) <= 0.15, f"Expected approximately 90 seconds, got {duration:.3f}s"
+          print(f"Verified runtime: {duration:.3f}s")
+          PY
+          ffmpeg -hide_banner -nostats -i "$probe" -af ebur128=peak=true -f null - 2>&1 | tail -12
+
+      - name: Upload final video
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-computer-90s-vertical-video
+          path: remotion/out/quantum-computer-fast.mp4
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload scene inspection frames separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-scene-inspection-frames
+          path: remotion/out/quantum-*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Indonesian subtitle sidecar
+        uses: actions/upload-artifact@v4
+        with:
+          name: quantum-indonesian-subtitles
+          path: remotion/public/subtitles/quantum-id.srt
+          if-no-files-found: error
+          retention-days: 14

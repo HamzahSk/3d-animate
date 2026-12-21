@@ -1,0 +1,86 @@
+1
+00:00:00,400 --> 00:00:06,800
+Bayangkan sebuah komputer yang mampu memproses masalah tertentu
+dengan cara yang bahkan sulit dibayangkan oleh komputer biasa.
+
+2
+00:00:06,800 --> 00:00:07,900
+Namanya komputer quantum.
+
+3
+00:00:07,900 --> 00:00:10,100
+Tapi, apa yang membuatnya begitu istimewa?
+
+4
+00:00:10,600 --> 00:00:16,400
+Komputer biasa bekerja menggunakan bit, yaitu satuan informasi
+yang hanya punya dua kemungkinan: nol atau satu.
+
+5
+00:00:16,400 --> 00:00:20,000
+Sementara itu, komputer quantum menggunakan sesuatu
+yang disebut qubit.
+
+6
+00:00:20,000 --> 00:00:26,200
+Nah, qubit punya sifat unik bernama superposisi, yang memungkinkan
+keadaan kuantum menjadi kombinasi nol dan satu sekaligus.
+
+7
+00:00:28,400 --> 00:00:33,100
+Tapi bukan berarti komputer quantum sekadar mencoba
+semua kemungkinan secara bersamaan.
+
+8
+00:00:33,100 --> 00:00:38,600
+Dengan prinsip superposisi, komputer quantum bisa memanipulasi
+amplitudo berbagai kemungkinan melalui operasi kuantum.
+
+9
+00:00:38,600 --> 00:00:42,000
+Di sinilah matematika dan fisika quantum bekerja bersama.
+
+10
+00:00:45,400 --> 00:00:48,100
+Ada juga fenomena bernama quantum entanglement.
+
+11
+00:00:48,100 --> 00:00:55,300
+Ketika dua qubit saling terhubung secara quantum, keadaan keduanya
+bisa memiliki korelasi yang sangat kuat, bahkan ketika terpisah jauh.
+
+12
+00:00:55,300 --> 00:01:01,800
+Fenomena ini membantu algoritma quantum tertentu melakukan
+perhitungan dengan cara yang berbeda dari komputer biasa.
+
+13
+00:01:04,700 --> 00:01:07,300
+Lalu, apakah komputer quantum selalu lebih cepat?
+
+14
+00:01:07,300 --> 00:01:08,000
+Ternyata tidak!
+
+15
+00:01:08,000 --> 00:01:14,300
+Komputer quantum hanya punya keunggulan untuk jenis masalah tertentu,
+seperti simulasi molekul dan beberapa persoalan matematika khusus.
+
+16
+00:01:14,300 --> 00:01:19,100
+Bahkan, teknologi ini masih menghadapi tantangan besar,
+seperti gangguan lingkungan dan kesalahan perhitungan.
+
+17
+00:01:19,600 --> 00:01:22,700
+Jadi, komputer quantum bukan sekadar komputer yang lebih cepat.
+
+18
+00:01:22,700 --> 00:01:27,100
+Melainkan teknologi yang membuka cara baru untuk memecahkan
+masalah yang sebelumnya sangat sulit.
+
+19
+00:01:27,100 --> 00:01:29,800
+Dan mungkin, ini baru permulaan revolusi komputasi berikutnya.

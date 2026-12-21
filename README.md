@@ -9,14 +9,14 @@ Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang
 - `walking-person.mp4` - animasi orang berjalan (3 detik, 960x540, 30fps)
 - `render_walk.py` - script Python untuk render animasi orang berjalan
 - `transistor-preview.mp4` - preview 30 detik "Rahasia di Balik Chip — Apa Itu Transistor?" (silent, 960x540, 24fps)
-- `cat-catching-gecko.mp4` - video uji Remotion kucing menangkap cicak (6 detik, 720x1280, 30fps)
+- `cat-catching-gecko.mp4` - animasi Remotion kucing menangkap cicak yang ditingkatkan (10 detik, 720x1280, 30fps, pencahayaan sinematik dan audio lokal)
 - `render_transistor_preview.py` - script Python/Pillow untuk render preview transistor (Tansi, Base/Collector/Emitter, saklar ON/OFF, amplifier)
 - `scripts/render_blender.py` - script Blender (headless) untuk render animasi cube 3D
 - `rust/animgen/` - helper CLI Rust sederhana (metadata/config animasi)
 - `.opencode/skills/blender-rust/` - skill OpenCode untuk workflow Blender + Rust
 - `.opencode/skills/remotion-motion-graphics/` - skill Remotion motion graphics (MIT), disalin dari [haidrrrry/claude-remotion-skill](https://github.com/haidrrrry/claude-remotion-skill) agar tersedia di repo
 - `.opencode/skills/sound-effects/` - skill audio dari [Barty-Bart/motion-graphics](https://github.com/Barty-Bart/motion-graphics) (MIT; 1.890 stars saat dipasang), beserta library efek CC0 lokal
-- `remotion/` - project Remotion untuk animasi uji kucing menangkap cicak (720×1280, 6 detik, 12 fps; SFX CC0 lokal)
+- `remotion/` - project Remotion untuk animasi sinematik kucing menangkap cicak (720×1280, 10 detik, 30 fps; foley CC0 dan vokalisasi kucing sintetis lokal)
 - `.github/workflows/remotion-render.yml` - GitHub Actions untuk type-check, render video, dan upload artifact
 - `.github/workflows/opencode-animation.yml` - GitHub Actions workflow untuk menjalankan OpenCode
 
@@ -73,7 +73,7 @@ Workflow akan:
 
 Skill `blender-rust` ada di `.opencode/skills/blender-rust/SKILL.md` dan otomatis bisa ditemukan oleh OpenCode saat task berkaitan dengan Blender/Rust/animasi. Skill `remotion-motion-graphics` beserta referensi, theme, dan lisensi MIT upstream tersedia di `.opencode/skills/remotion-motion-graphics/`. Untuk SFX, skill [Barty-Bart/motion-graphics](https://github.com/Barty-Bart/motion-graphics) ada di `.opencode/skills/sound-effects/`. Ia memakai audio lokal yang lisensinya tercatat; render uji ini menggunakan file CC0 yang disalin ke `remotion/public/audio/sfx/` dan tidak memakai ElevenLabs atau mengunduh SFX saat render.
 
-## Animasi uji Remotion: kucing menangkap cicak
+## Animasi Remotion: kucing menangkap cicak
 
 Project sumber ada di `remotion/`. Untuk render lokal (Node.js 22+, npm, Chromium yang didukung Remotion, dan ffmpeg):
 
@@ -85,4 +85,19 @@ npm run render
 npm run normalize
 ```
 
-Render 12 fps menggunakan SFX lokal CC0 saja; `npm run normalize` menargetkan sekitar -16 LUFS dan true peak -4 dBFS. Video dan frame inspeksi tersimpan di `remotion/out/` (di-ignore Git). GitHub Actions workflow `.github/workflows/remotion-render.yml` berjalan saat file Remotion berubah atau dapat dipicu manual dari tab **Actions → Remotion Video Render → Run workflow**. MP4 diunggah sebagai artifact khusus `cat-catching-gecko-video`; tiga still pembuka, momen tangkap, dan ending diunggah terpisah sebagai `cat-catching-gecko-inspection-frames`. Render test ini tidak memerlukan API key.
+Render 10 detik pada 30 fps dengan desain karakter lebih rinci, aksi menerkam yang diberi easing, pencahayaan golden-hour, bayangan, dan debu bercahaya. Audio mencampur foley CC0 lokal dengan meong/purr prosedural yang dibuat tanpa layanan hosted; `npm run normalize` menargetkan sekitar -16 LUFS dan true peak -4 dBFS. Video dan frame inspeksi tersimpan di `remotion/out/` (di-ignore Git). Jalankan `python3 scripts/create-cat-audio.py` dari direktori `remotion/` untuk membuat ulang vokalisasi lokal. GitHub Actions workflow `.github/workflows/remotion-render.yml` berjalan saat file Remotion berubah atau dapat dipicu manual dari tab **Actions → Remotion Video Render → Run workflow**. MP4 diunggah sebagai artifact khusus `cat-catching-gecko-video`; tiga still pembuka, momen tangkap, dan ending diunggah terpisah sebagai `cat-catching-gecko-inspection-frames`. Render test ini tidak memerlukan API key.
+
+## Film sains Remotion: black hole
+
+Komposisi `BlackHoleVideo` adalah film vertikal 90 detik tentang jatuh ke black hole. Formatnya 1080×1920, 30 fps, 2.700 frame; visual dibangun dalam React/SVG dengan cakram akresi bercahaya, pelensaan gravitasi, diagram gaya pasang surut, event horizon, dan subtitle Bahasa Indonesia yang tertanam.
+
+```bash
+cd remotion
+npm ci
+npm run typecheck
+python3 scripts/create-space-score.py  # opsional: buat ulang musik ambient 90 detik
+npm run render:blackhole
+npm run normalize:blackhole
+```
+
+MP4 hasil render tersimpan di `remotion/out/black-hole-what-happens.mp4`; subtitle sidecar tersedia di `remotion/public/subtitles/black-hole-id.srt`. Musik ambient dibuat lokal; efek CC0 memiliki provenance di `remotion/BLACK-HOLE.md`. Workflow `.github/workflows/black-hole-render.yml` menguji durasi, portrait, frame rate, audio dan loudness, lalu mengunggah video terpisah dari inspection frames.

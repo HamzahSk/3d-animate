@@ -1,0 +1,89 @@
+name: OpenCode Animation CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      prompt:
+        description: "Prompt untuk OpenCode (contoh: buat animasi 3D cube 3 detik pakai blender)"
+        required: true
+        type: string
+      model:
+        description: "Model provider/model (sesuaikan dengan secret API key yang tersedia)"
+        required: false
+        default: "anthropic/claude-sonnet-4-5"
+        type: string
+      commit_result:
+        description: "Commit & push hasil render/perubahan ke repo"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  run-opencode:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install system deps (Blender + ffmpeg)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg
+
+      - name: Install OpenCode CLI
+        run: npm install -g @opencode/cli
+
+      - name: Show tool versions
+        run: |
+          opencode --version || true
+          blender --version | head -n 2 || true
+          ffmpeg -version | head -n 1 || true
+          rustc --version || true
+          cargo --version || true
+
+      - name: Run OpenCode (standalone)
+        env:
+          # Set salah satu secret di repo Settings > Secrets and variables > Actions
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        run: |
+          opencode run --standalone --model "${{ inputs.model }}" "${{ inputs.prompt }}"
+
+      - name: Upload animation artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-animation-output
+          path: |
+            *.mp4
+            out/**/*.mp4
+            out/**/*.png
+            frames/**/*.png
+          if-no-files-found: warn
+
+      - name: Commit and push changes (optional)
+        if: ${{ inputs.commit_result == true }}
+        run: |
+          if git diff --quiet && git diff --cached --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: update animation via OpenCode workflow [skip ci]"
+          git push

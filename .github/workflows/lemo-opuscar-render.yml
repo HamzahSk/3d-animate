@@ -1,0 +1,119 @@
+name: Lemo Opuscar Render
+
+# Render a film made with the Lemo-Opuscar pipeline and deliver it as artifacts.
+# The film's *sources* live in films/<name>/; no .mp4 is ever committed.
+#
+#   gh workflow run "Lemo Opuscar Render" --ref <branch> \
+#     -f film=films/kucing-senja -f fps=30 -f size=1920x1080
+#   gh run watch <run-id>
+#   gh run download <run-id> -n lemo-opuscar-film -D out/
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: "Folder film di repo (harus berisi build.sh)"
+        required: false
+        default: "films/kucing-senja"
+        type: string
+      fps:
+        description: "Frame rate"
+        required: false
+        default: "30"
+        type: string
+      size:
+        description: "Ukuran (WxH, genap)"
+        required: false
+        default: "1920x1080"
+        type: string
+      workers:
+        description: "Jumlah worker render"
+        required: false
+        default: "4"
+        type: string
+  push:
+    paths:
+      - "films/**"
+      - "scripts/**"
+      - ".github/workflows/lemo-opuscar-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the Lemo-Opuscar pipeline
+        run: sh scripts/setup-lemo-opuscar.sh
+
+      - name: Render the film
+        env:
+          FPS: ${{ inputs.fps }}
+          SIZE: ${{ inputs.size }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          eval "$(sh scripts/lemo-env.sh)"
+          ffmpeg -version | head -n 1
+          sh "${{ inputs.film }}/build.sh"
+
+      - name: Verify the film
+        run: |
+          eval "$(sh scripts/lemo-env.sh)"
+          V="${{ inputs.film }}/kucing-senja.mp4"
+          [ -f "$V" ] || V=$(ls ${{ inputs.film }}/*.mp4 | head -n 1)
+          echo "checking $V"
+          fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=noprint_wrappers=1:nokey=1 "$V")
+          w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of default=noprint_wrappers=1:nokey=1 "$V")
+          h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of default=noprint_wrappers=1:nokey=1 "$V")
+          audio=$(ffprobe -v error -select_streams a:0 -show_entries stream=codec_type -of csv=p=0 "$V")
+          dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$V")
+          echo "fps=$fps size=${w}x${h} audio=$audio duration=$dur"
+          test "$audio" = "audio"
+          analysis=$(ffmpeg -hide_banner -nostats -i "$V" -af ebur128=peak=true -f null - 2>&1)
+          printf '%s\n' "$analysis" | tail -n 8
+          integrated=$(printf '%s\n' "$analysis" | awk '/Integrated loudness:/{getline; print $2}')
+          true_peak=$(printf '%s\n' "$analysis" | awk '/True peak:/{getline; print $2}')
+          python3 - "$integrated" "$true_peak" "$fps" "${w}x${h}" "${{ inputs.fps }}" "${{ inputs.size }}" <<'PY'
+          import sys
+          integrated, peak = map(float, sys.argv[1:3])
+          got_fps, got_size, want_fps, want_size = sys.argv[3:7]
+          assert abs(integrated + 14) <= 1.0, f"Expected about -14 LUFS, got {integrated}"
+          assert peak <= -1.0, f"Expected true peak at or under -1 dBFS, got {peak}"
+          assert got_size == want_size, f"Expected {want_size}, got {got_size}"
+          assert got_fps == want_fps, f"Expected {want_fps} fps, got {got_fps}"
+          print("loudness, size and frame rate OK")
+          PY
+
+      - name: Upload the film
+        uses: actions/upload-artifact@v4
+        with:
+          name: lemo-opuscar-film
+          path: |
+            ${{ inputs.film }}/*.mp4
+            ${{ inputs.film }}/poster.jpg
+            ${{ inputs.film }}/*.srt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload inspection frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: lemo-opuscar-frames
+          path: ${{ inputs.film }}/stills/*.jpg
+          if-no-files-found: warn
+          retention-days: 14

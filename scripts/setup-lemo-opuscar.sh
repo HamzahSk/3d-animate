@@ -15,6 +15,7 @@ REPO=https://github.com/lemomo-ai/lemo-opuscar.git
  command -v node >/dev/null || { echo "node 20+ is needed"; exit 1; }
 command -v npm  >/dev/null || { echo "npm is needed"; exit 1; }
 command -v python3 >/dev/null || { echo "python 3.11+ is needed"; exit 1; }
+command -v unzip >/dev/null || { echo "unzip is needed"; exit 1; } 2>/dev/null || true
 
 # 1 —— the style library (sparse: guides, core/, every STYLE.md; no demo assets, no gallery)
 if [ ! -f "$LIB/AGENTS.md" ]; then
@@ -36,19 +37,20 @@ fi
 "$LIB/.venv/bin/python" -m pip install --quiet --disable-pip-version-check \
   -r "$LIB/requirements.txt" brotli
 
-# 4 —— ffmpeg 9 (static) + the ffprobe shim
+# 4 —— ffmpeg 9 (static) + the ffprobe shim (scripts/ffprobe.py, tracked)
 if [ ! -x "$VENDOR/ffmpeg/bin/ffmpeg" ]; then
   echo "↓ ffmpeg (imageio-ffmpeg wheel)"
   TMP=$(mktemp -d)
-  ( cd "$TMP" && pip3 download --no-deps -q imageio-ffmpeg && \
-    python3 - "$TMP" "$VENDOR" <<'PY'
+  ( cd "$TMP" && "$LIB/.venv/bin/python" -m pip download --no-deps -q imageio-ffmpeg && \
+    "$LIB/.venv/bin/python" - "$TMP" "$VENDOR" <<'PY'
 import glob, os, sys, zipfile
 tmp, vendor = sys.argv[1], sys.argv[2]
 whl = glob.glob(os.path.join(tmp, 'imageio_ffmpeg*.whl'))[0]
-name = [n for n in zipfile.ZipFile(whl).namelist() if n.endswith('binaries/ffmpeg-linux-x86_64-v9.0.2')]
+z = zipfile.ZipFile(whl)
+name = [n for n in z.namelist() if n.endswith('binaries/ffmpeg-linux-x86_64-v9.0.2')]
 if not name:
-    name = [n for n in zipfile.ZipFile(whl).namelist() if '/binaries/ffmpeg-linux-x86_64' in n]
-data = zipfile.ZipFile(whl).read(name[0])
+    name = [n for n in z.namelist() if '/binaries/ffmpeg-linux-x86_64' in n]
+data = z.read(name[0])
 os.makedirs(os.path.join(vendor, 'ffmpeg', 'bin'), exist_ok=True)
 p = os.path.join(vendor, 'ffmpeg', 'bin', 'ffmpeg')
 open(p, 'wb').write(data); os.chmod(p, 0o755)
@@ -57,6 +59,9 @@ PY
   )
   rm -rf "$TMP"
 fi
+mkdir -p "$VENDOR/ffmpeg/bin"
+cp -f "$ROOT/scripts/ffprobe.py" "$VENDOR/ffmpeg/bin/ffprobe"
+chmod +x "$VENDOR/ffmpeg/bin/ffprobe"
 
 # 5 —— the NSS libraries the Chromium build needs (Amazon Linux 2023 layer)
 if [ ! -f "$VENDOR/al2023/lib/libnss3.so" ]; then

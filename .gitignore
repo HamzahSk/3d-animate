@@ -16,7 +16,10 @@ rust/**/target/
 /lemo-opuscar/
 /vendor/
 
-# Film render intermediates (the finished film and its sources are kept)
+# Films are rendered by GitHub Actions and delivered as artifacts, never committed
+*.mp4
+
+# Film render intermediates (the film's sources are kept)
 films/*/out/
 films/*/stills/
 films/*/events.json

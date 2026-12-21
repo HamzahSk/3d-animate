@@ -2,29 +2,38 @@
 
 Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang menjalankan **OpenCode**.
 
+## Aturan repo: video lewat GitHub Actions + artifact
+
+**Tidak ada file `.mp4` yang di-commit.** Semua video (dan hasil render lain yang besar) dibuat oleh
+workflow GitHub Actions dan diserahkan sebagai **artifact** run. Repo hanya menyimpan *sumber*:
+kode, timeline, subtitle, dan skrip build. Lihat `agent-arena.md` untuk instruksi lengkapnya.
+
 ## Isi repo
 
-- `3d-animate.mp4` - animasi 3D cube sederhana (3 detik, 720x720, 30fps)
 - `render_animation.py` - script Python fallback untuk render animasi cube (matplotlib + ffmpeg)
-- `walking-person.mp4` - animasi orang berjalan (3 detik, 960x540, 30fps)
 - `render_walk.py` - script Python untuk render animasi orang berjalan
-- `transistor-preview.mp4` - preview 30 detik "Rahasia di Balik Chip — Apa Itu Transistor?" (silent, 960x540, 24fps)
-- `cat-catching-gecko.mp4` - animasi Remotion kucing menangkap cicak yang ditingkatkan (10 detik, 720x1280, 30fps, pencahayaan sinematik dan audio lokal)
 - `render_transistor_preview.py` - script Python/Pillow untuk render preview transistor (Tansi, Base/Collector/Emitter, saklar ON/OFF, amplifier)
 - `scripts/render_blender.py` - script Blender (headless) untuk render animasi cube 3D
+- `scripts/lemo-env.sh`, `scripts/setup-lemo-opuscar.sh`, `scripts/ffprobe.py` - environment + instalasi ulang pipeline Lemo-Opuscar, dan shim ffprobe
 - `rust/animgen/` - helper CLI Rust sederhana (metadata/config animasi)
 - `.opencode/skills/blender-rust/` - skill OpenCode untuk workflow Blender + Rust
 - `.opencode/skills/remotion-motion-graphics/` - skill Remotion motion graphics (MIT), disalin dari [haidrrrry/claude-remotion-skill](https://github.com/haidrrrry/claude-remotion-skill) agar tersedia di repo
 - `.opencode/skills/sound-effects/` - skill audio dari [Barty-Bart/motion-graphics](https://github.com/Barty-Bart/motion-graphics) (MIT; 1.890 stars saat dipasang), beserta library efek CC0 lokal
-- `remotion/` - project Remotion untuk animasi sinematik kucing menangkap cicak (720×1280, 10 detik, 30 fps; foley CC0 dan vokalisasi kucing sintetis lokal)
-- `.github/workflows/remotion-render.yml` - GitHub Actions untuk type-check, render video, dan upload artifact
-- `.github/workflows/opencode-animation.yml` - GitHub Actions workflow untuk menjalankan OpenCode
 - `.opencode/skills/lemo-opuscar/` - skill **Lemo-Opuscar** (99 gaya film yang dibuat murni dengan kode), diinstal dari [lemomo-ai/lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)
 - `plugins/lemo-opuscar/` + `.claude-plugin/marketplace.json` - plugin Claude Code yang setara (marketplace `lemolab`)
+- `remotion/` - project Remotion: animasi kucing menangkap cicak (720×1280, 10 detik, 30 fps) dan film sains black hole (1080×1920, 90 detik)
+- `films/kucing-senja/` - sumber film uji **Kucing Senja** (gaya *Silhouette Rhythm*, 24 detik, 1920×1080, 30 fps)
 - `lemo-opuscar/` - library gaya yang diunduh oleh skill (di-ignore Git; lihat `scripts/setup-lemo-opuscar.sh`)
-- `films/kucing-senja/` - film uji **Kucing Senja** (gaya *Silhouette Rhythm*, 24 detik, 1920×1080, 30 fps; hasil: `films/kucing-senja/kucing-senja.mp4`)
-- `scripts/lemo-env.sh`, `scripts/setup-lemo-opuscar.sh` - environment + instalasi ulang pipeline Lemo-Opuscar di sandbox ini
 - `vendor/` - ffmpeg 9 statis, shim `ffprobe`, dan library NSS untuk headless Chromium (di-ignore Git)
+
+## Workflow yang tersedia
+
+| Workflow | Dipicu | Hasil (artifact) |
+|---|---|---|
+| `OpenCode Animation CI` (`.github/workflows/opencode-animation.yml`) | manual (`prompt`, `model`, `commit_result`) | `opencode-animation-output` |
+| `Remotion Video Render` (`.github/workflows/remotion-render.yml`) | push `remotion/**` / manual | `cat-catching-gecko-video`, `cat-catching-gecko-inspection-frames` |
+| `Black Hole Science Short` (`.github/workflows/black-hole-render.yml`) | push `remotion/**` / manual | video + frame inspeksi |
+| `Lemo Opuscar Render` (`.github/workflows/lemo-opuscar-render.yml`) | push `films/**` / manual (`film`, `fps`, `size`) | `lemo-opuscar-film`, `lemo-opuscar-frames` |
 
 ## Render lokal (fallback Python)
 

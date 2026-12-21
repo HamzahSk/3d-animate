@@ -1,12 +1,60 @@
 # 3d-animate
 
-Animasi 3D sederhana (kubus berputar) durasi 3 detik untuk testing.
+Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang menjalankan **OpenCode**.
 
-## Output
-- `3d-animate.mp4` (720x720, 30fps, 3s)
+## Isi repo
 
-## Render ulang
+- `3d-animate.mp4` - animasi 3D cube sederhana (3 detik, 720x720, 30fps)
+- `render_animation.py` - script Python fallback untuk render animasi cube (matplotlib + ffmpeg)
+- `walking-person.mp4` - animasi orang berjalan (3 detik, 960x540, 30fps)
+- `render_walk.py` - script Python untuk render animasi orang berjalan
+- `scripts/render_blender.py` - script Blender (headless) untuk render animasi cube 3D
+- `rust/animgen/` - helper CLI Rust sederhana (metadata/config animasi)
+- `.opencode/skills/blender-rust/` - skill OpenCode untuk workflow Blender + Rust
+- `.github/workflows/opencode-animation.yml` - GitHub Actions workflow untuk menjalankan OpenCode
+
+## Render lokal (fallback Python)
+
 ```bash
 python3 render_animation.py
 ffmpeg -y -framerate 30 -i frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 23 3d-animate.mp4
 ```
+
+```bash
+python3 render_walk.py
+ffmpeg -y -framerate 30 -i frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -movflags +faststart -crf 22 walking-person.mp4
+```
+
+## Render dengan Blender (headless)
+
+```bash
+blender -b -P scripts/render_blender.py -- --out out/blender-cube.mp4 --duration 3 --fps 30
+```
+
+## Rust helper
+
+```bash
+bash .opencode/skills/blender-rust/scripts/setup_rust_helper.sh
+cargo build --manifest-path rust/animgen/Cargo.toml
+./rust/animgen/target/debug/animgen --fps 30 --duration 3 --name cube
+```
+
+## GitHub Actions (OpenCode)
+
+Workflow: `.github/workflows/opencode-animation.yml`
+
+Cara pakai:
+1. Tambahkan secret API key provider di repo GitHub (`Settings > Secrets and variables > Actions`), contoh:
+   - `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY` / `OPENCODE_API_KEY`
+2. Buka tab **Actions** -> pilih **OpenCode Animation CI** -> **Run workflow**
+3. Isi `prompt` (contoh: `Buat animasi 3 detik orang berjalan dan simpan ke out/walk.mp4`)
+4. (Opsional) centang `commit_result` untuk auto-commit hasil render ke repo
+
+Workflow akan:
+- install Blender + ffmpeg + Rust toolchain + OpenCode CLI
+- menjalankan `opencode run --standalone ...`
+- upload artifact (`*.mp4`, `out/**/*.mp4`, dll)
+
+## Skill OpenCode
+
+Skill `blender-rust` ada di `.opencode/skills/blender-rust/SKILL.md` dan otomatis bisa ditemukan oleh OpenCode saat task berkaitan dengan Blender/Rust/animasi.

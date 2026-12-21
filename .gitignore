@@ -1,3 +1,8 @@
 frames/
+out/
 __pycache__/
 *.pyc
+.DS_Store
+
+# Rust
+rust/**/target/

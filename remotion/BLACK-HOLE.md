@@ -12,7 +12,7 @@ npm run render:blackhole
 npm run normalize:blackhole
 ```
 
-The final file is `remotion/out/black-hole-what-happens.mp4`. `scripts/normalize-black-hole-audio.mjs` measures the rendered mix, then applies FFmpeg two-pass loudness normalization toward -16 LUFS / -3.5 dBTP. The local space-score generator is deterministic and uses only Python's standard library:
+The final file is `remotion/out/black-hole-what-happens.mp4`. `scripts/normalize-black-hole-audio.mjs` measures the rendered mix, then applies FFmpeg two-pass loudness normalization toward -16 LUFS / -4.5 dBTP to leave AAC encoding headroom. The local space-score generator is deterministic and uses only Python's standard library:
 
 ```bash
 python3 scripts/create-space-score.py

@@ -43,12 +43,18 @@ jobs:
           npx remotion still src/index.ts CatCicak out/check-pounce.png --frame 88 --overwrite
           npx remotion still src/index.ts CatCicak out/check-ending.png --frame 145 --overwrite
 
-      - name: Upload rendered video and inspection frames
+      - name: Upload video artifact
         uses: actions/upload-artifact@v4
         with:
-          name: cat-catching-gecko-remotion
-          path: |
-            remotion/out/cat-catching-gecko.mp4
-            remotion/out/check-*.png
+          name: cat-catching-gecko-video
+          path: remotion/out/cat-catching-gecko.mp4
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload inspection frames artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cat-catching-gecko-inspection-frames
+          path: remotion/out/check-*.png
           if-no-files-found: error
           retention-days: 14

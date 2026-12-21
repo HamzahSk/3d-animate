@@ -86,3 +86,18 @@ npm run normalize
 ```
 
 Render 10 detik pada 30 fps dengan desain karakter lebih rinci, aksi menerkam yang diberi easing, pencahayaan golden-hour, bayangan, dan debu bercahaya. Audio mencampur foley CC0 lokal dengan meong/purr prosedural yang dibuat tanpa layanan hosted; `npm run normalize` menargetkan sekitar -16 LUFS dan true peak -4 dBFS. Video dan frame inspeksi tersimpan di `remotion/out/` (di-ignore Git). Jalankan `python3 scripts/create-cat-audio.py` dari direktori `remotion/` untuk membuat ulang vokalisasi lokal. GitHub Actions workflow `.github/workflows/remotion-render.yml` berjalan saat file Remotion berubah atau dapat dipicu manual dari tab **Actions → Remotion Video Render → Run workflow**. MP4 diunggah sebagai artifact khusus `cat-catching-gecko-video`; tiga still pembuka, momen tangkap, dan ending diunggah terpisah sebagai `cat-catching-gecko-inspection-frames`. Render test ini tidak memerlukan API key.
+
+## Film sains Remotion: black hole
+
+Komposisi `BlackHoleVideo` adalah film vertikal 90 detik tentang jatuh ke black hole. Formatnya 1080×1920, 30 fps, 2.700 frame; visual dibangun dalam React/SVG dengan cakram akresi bercahaya, pelensaan gravitasi, diagram gaya pasang surut, event horizon, dan subtitle Bahasa Indonesia yang tertanam.
+
+```bash
+cd remotion
+npm ci
+npm run typecheck
+python3 scripts/create-space-score.py  # opsional: buat ulang musik ambient 90 detik
+npm run render:blackhole
+npm run normalize:blackhole
+```
+
+MP4 hasil render tersimpan di `remotion/out/black-hole-what-happens.mp4`; subtitle sidecar tersedia di `remotion/public/subtitles/black-hole-id.srt`. Musik ambient dibuat lokal; efek CC0 memiliki provenance di `remotion/BLACK-HOLE.md`. Workflow `.github/workflows/black-hole-render.yml` menguji durasi, portrait, frame rate, audio dan loudness, lalu mengunggah video terpisah dari inspection frames.

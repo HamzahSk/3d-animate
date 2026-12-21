@@ -2,11 +2,13 @@
   "name": "cat-gecko-remotion-test",
   "version": "1.0.0",
   "private": true,
-  "description": "A short Remotion test animation: a playful cat catches a gecko.",
+  "description": "Remotion portrait animations, including a cinematic Indonesian black-hole science short.",
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts CatCicak out/cat-catching-gecko.mp4 --codec h264 --crf 18",
+    "render:blackhole": "remotion render src/index.ts BlackHoleVideo out/black-hole-what-happens.mp4 --codec h264 --crf 18",
     "normalize": "node scripts/normalize-audio.mjs",
+    "normalize:blackhole": "node scripts/normalize-black-hole-audio.mjs",
     "still": "remotion still src/index.ts CatCicak out/check.png --frame 50 --overwrite",
     "typecheck": "tsc --noEmit"
   },

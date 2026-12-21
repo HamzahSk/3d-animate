@@ -1,0 +1,54 @@
+name: Remotion Video Render
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "remotion/**"
+      - ".github/workflows/remotion-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render-cat-gecko:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: remotion
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: remotion/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check composition
+        run: npm run typecheck
+
+      - name: Ensure Remotion browser
+        run: npx remotion browser ensure
+
+      - name: Render MP4 and visual-check stills
+        run: |
+          npm run render
+          npx remotion still src/index.ts CatCicak out/check-opening.png --frame 18 --overwrite
+          npx remotion still src/index.ts CatCicak out/check-pounce.png --frame 88 --overwrite
+          npx remotion still src/index.ts CatCicak out/check-ending.png --frame 145 --overwrite
+
+      - name: Upload rendered video and inspection frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: cat-catching-gecko-remotion
+          path: |
+            remotion/out/cat-catching-gecko.mp4
+            remotion/out/check-*.png
+          if-no-files-found: error
+          retention-days: 14

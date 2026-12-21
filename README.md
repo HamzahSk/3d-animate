@@ -9,10 +9,14 @@ Repo untuk eksperimen animasi sederhana (3D/2D) dan workflow GitHub Actions yang
 - `walking-person.mp4` - animasi orang berjalan (3 detik, 960x540, 30fps)
 - `render_walk.py` - script Python untuk render animasi orang berjalan
 - `transistor-preview.mp4` - preview 30 detik "Rahasia di Balik Chip — Apa Itu Transistor?" (silent, 960x540, 24fps)
+- `cat-catching-gecko.mp4` - video uji Remotion kucing menangkap cicak (6 detik, 720x1280, 30fps)
 - `render_transistor_preview.py` - script Python/Pillow untuk render preview transistor (Tansi, Base/Collector/Emitter, saklar ON/OFF, amplifier)
 - `scripts/render_blender.py` - script Blender (headless) untuk render animasi cube 3D
 - `rust/animgen/` - helper CLI Rust sederhana (metadata/config animasi)
 - `.opencode/skills/blender-rust/` - skill OpenCode untuk workflow Blender + Rust
+- `.opencode/skills/remotion-motion-graphics/` - skill Remotion motion graphics (MIT), disalin dari [haidrrrry/claude-remotion-skill](https://github.com/haidrrrry/claude-remotion-skill) agar tersedia di repo
+- `remotion/` - project Remotion untuk animasi uji kucing menangkap cicak (720×1280, 6 detik, 30 fps)
+- `.github/workflows/remotion-render.yml` - GitHub Actions untuk type-check, render video, dan upload artifact
 - `.github/workflows/opencode-animation.yml` - GitHub Actions workflow untuk menjalankan OpenCode
 
 ## Render lokal (fallback Python)
@@ -66,4 +70,17 @@ Workflow akan:
 
 ## Skill OpenCode
 
-Skill `blender-rust` ada di `.opencode/skills/blender-rust/SKILL.md` dan otomatis bisa ditemukan oleh OpenCode saat task berkaitan dengan Blender/Rust/animasi.
+Skill `blender-rust` ada di `.opencode/skills/blender-rust/SKILL.md` dan otomatis bisa ditemukan oleh OpenCode saat task berkaitan dengan Blender/Rust/animasi. Skill `remotion-motion-graphics` beserta referensi, theme, dan lisensi MIT upstream tersedia di `.opencode/skills/remotion-motion-graphics/`.
+
+## Animasi uji Remotion: kucing menangkap cicak
+
+Project sumber ada di `remotion/`. Untuk render lokal (Node.js 22+, npm, dan browser Chromium yang didukung Remotion):
+
+```bash
+cd remotion
+npm ci
+npm run typecheck
+npm run render
+```
+
+Video dan frame inspeksi tersimpan di `remotion/out/` (di-ignore Git). GitHub Actions workflow `.github/workflows/remotion-render.yml` berjalan saat file Remotion berubah atau dapat dipicu manual dari tab **Actions → Remotion Video Render → Run workflow**. Artifact `cat-catching-gecko-remotion` berisi MP4 beserta tiga still pembuka, momen tangkap, dan ending. Tidak memerlukan API key.

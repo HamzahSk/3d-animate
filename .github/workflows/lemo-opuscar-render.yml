@@ -7,6 +7,9 @@ name: Lemo Opuscar Render
 #     -f film=films/kucing-senja -f fps=30 -f size=1920x1080
 #   gh run watch <run-id>
 #   gh run download <run-id> -n lemo-opuscar-film -D out/
+#
+# On a `push` trigger the inputs are empty, so every input falls back to its default
+# here (an empty ${{ inputs.film }} would otherwise become `sh "/build.sh"`).
 
 on:
   workflow_dispatch:
@@ -40,6 +43,12 @@ on:
 permissions:
   contents: read
 
+env:
+  FILM: ${{ inputs.film || 'films/kucing-senja' }}
+  FPS: ${{ inputs.fps || '30' }}
+  SIZE: ${{ inputs.size || '1920x1080' }}
+  WORKERS: ${{ inputs.workers || '4' }}
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -62,20 +71,16 @@ jobs:
         run: sh scripts/setup-lemo-opuscar.sh
 
       - name: Render the film
-        env:
-          FPS: ${{ inputs.fps }}
-          SIZE: ${{ inputs.size }}
-          WORKERS: ${{ inputs.workers }}
         run: |
           eval "$(sh scripts/lemo-env.sh)"
           ffmpeg -version | head -n 1
-          sh "${{ inputs.film }}/build.sh"
+          sh "$FILM/build.sh"
 
       - name: Verify the film
         run: |
           eval "$(sh scripts/lemo-env.sh)"
-          V="${{ inputs.film }}/kucing-senja.mp4"
-          [ -f "$V" ] || V=$(ls ${{ inputs.film }}/*.mp4 | head -n 1)
+          V="$FILM/kucing-senja.mp4"
+          [ -f "$V" ] || V=$(ls "$FILM"/*.mp4 | head -n 1)
           echo "checking $V"
           fps=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=noprint_wrappers=1:nokey=1 "$V")
           w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of default=noprint_wrappers=1:nokey=1 "$V")
@@ -88,7 +93,7 @@ jobs:
           printf '%s\n' "$analysis" | tail -n 8
           integrated=$(printf '%s\n' "$analysis" | awk '/Integrated loudness:/{getline; print $2}')
           true_peak=$(printf '%s\n' "$analysis" | awk '/True peak:/{getline; print $2}')
-          python3 - "$integrated" "$true_peak" "$fps" "${w}x${h}" "${{ inputs.fps }}" "${{ inputs.size }}" <<'PY'
+          python3 - "$integrated" "$true_peak" "$fps" "${w}x${h}" "$FPS" "$SIZE" <<'PY'
           import sys
           integrated, peak = map(float, sys.argv[1:3])
           got_fps, got_size, want_fps, want_size = sys.argv[3:7]
@@ -104,9 +109,9 @@ jobs:
         with:
           name: lemo-opuscar-film
           path: |
-            ${{ inputs.film }}/*.mp4
-            ${{ inputs.film }}/poster.jpg
-            ${{ inputs.film }}/*.srt
+            ${{ env.FILM }}/*.mp4
+            ${{ env.FILM }}/poster.jpg
+            ${{ env.FILM }}/*.srt
           if-no-files-found: error
           retention-days: 14
 
@@ -114,6 +119,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: lemo-opuscar-frames
-          path: ${{ inputs.film }}/stills/*.jpg
+          path: ${{ env.FILM }}/stills/*.jpg
           if-no-files-found: warn
           retention-days: 14

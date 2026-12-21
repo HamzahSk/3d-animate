@@ -1,9 +1,10 @@
 # Upstream
 
-- Repository: https://github.com/elevenlabs/skills
-- Upstream skill: `sound-effects/`
-- Source revision: `0b96c4747da23706eb3dcd1a305f3424417d3c10` (2026-12-15)
-- License: MIT (see `LICENSE`)
-- GitHub stars at installation: 642 (checked 2026-12-21)
+- Repository: https://github.com/Barty-Bart/motion-graphics
+- Installed skill: `skills/sound-effects/`
+- Source revision: `3d83d987d658601d8a1269eb691622bdcd427335` (2026-10-13)
+- Repository stars at installation: 1,890 (checked 2026-12-21)
+- Skill-code license: MIT (see `LICENSE`)
+- Bundled sound-effects license: CC0 1.0 as documented per asset in `LICENSES.md` and `sfx/manifest.json`.
 
-The skill source and its referenced installation guide are included verbatim. The skill is free/open source; generating custom effects uses the separate hosted ElevenLabs service and requires an account/API key. Do not add credentials to this repository or to GitHub Actions.
+The upstream sound-effects skill, local CC0 library, scripts, and license/credit records are included. For this test render, only five local CC0 files from the library were copied to `remotion/public/audio/sfx/`; no ElevenLabs, remote SFX, Mixkit downloads, or generated audio were used.

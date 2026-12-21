@@ -6,7 +6,8 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts CatCicak out/cat-catching-gecko.mp4 --codec h264 --crf 18",
-    "still": "remotion still src/index.ts CatCicak out/check.png --frame 105 --overwrite",
+    "normalize": "node scripts/normalize-audio.mjs",
+    "still": "remotion still src/index.ts CatCicak out/check.png --frame 50 --overwrite",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

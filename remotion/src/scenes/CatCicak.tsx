@@ -1,9 +1,12 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Audio,
   Easing,
   interpolate,
+  Sequence,
   spring,
+  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -11,8 +14,8 @@ import { theme } from "../theme";
 
 const clamp = { extrapolateLeft: "clamp" as const, extrapolateRight: "clamp" as const };
 
-const Gecko: React.FC<{ x: number; y: number; frame: number; opacity: number }> = ({ x, y, frame, opacity }) => {
-  const wiggle = Math.sin(frame / 3) * 3;
+const Gecko: React.FC<{ x: number; y: number; frame: number; fps: number; opacity: number }> = ({ x, y, frame, fps, opacity }) => {
+  const wiggle = Math.sin((frame / fps) * 10) * 3;
   return (
     <g transform={`translate(${x} ${y}) rotate(${wiggle})`} opacity={opacity}>
       <path d="M-28 2 C-53 -2 -63 -19 -78 -12 C-91 -6 -83 10 -71 7 C-60 4 -65 -5 -73 -4" fill="none" stroke={theme.colors.gecko} strokeWidth="10" strokeLinecap="round" />
@@ -29,9 +32,10 @@ const Gecko: React.FC<{ x: number; y: number; frame: number; opacity: number }> 
   );
 };
 
-const Cat: React.FC<{ x: number; y: number; frame: number; reach: number; pounce: number }> = ({ x, y, frame, reach, pounce }) => {
-  const blink = frame % 88 > 82 && frame % 88 < 86;
-  const tailSway = Math.sin(frame / 8) * 7;
+const Cat: React.FC<{ x: number; y: number; frame: number; fps: number; reach: number; pounce: number }> = ({ x, y, frame, fps, reach, pounce }) => {
+  const blinkPeriod = Math.round((88 / 30) * fps);
+  const blink = frame % blinkPeriod > Math.round((82 / 30) * fps) && frame % blinkPeriod < Math.round((86 / 30) * fps);
+  const tailSway = Math.sin((frame / fps) * 3.75) * 7;
   return (
     <g transform={`translate(${x} ${y}) rotate(${-12 * pounce} 132 140)`}>
       <ellipse cx="120" cy="221" rx="116" ry="14" fill="#523C2C" opacity={0.16 + pounce * 0.08} transform={`scale(${1 - pounce * 0.18} 1)`} />
@@ -77,19 +81,20 @@ const Grain: React.FC<{ frame: number }> = ({ frame }) => (
 export const CatCicak: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const stalk = interpolate(frame, [25, 64], [0, 14], { easing: theme.ease.inOut, ...clamp });
-  const pounce = interpolate(frame, [65, 83], [0, 1], { easing: theme.ease.out, ...clamp });
-  const settle = interpolate(frame, [84, 103], [1, 0], { easing: theme.ease.out, ...clamp });
+  const frameAt = (seconds: number) => Math.round(seconds * fps);
+  const stalk = interpolate(frame, [frameAt(0.83), frameAt(2.13)], [0, 14], { easing: theme.ease.inOut, ...clamp });
+  const pounce = interpolate(frame, [frameAt(2.17), frameAt(2.77)], [0, 1], { easing: theme.ease.out, ...clamp });
+  const settle = interpolate(frame, [frameAt(2.8), frameAt(3.43)], [1, 0], { easing: theme.ease.out, ...clamp });
   const catX = 55 + stalk + pounce * 240;
   const catY = 652 - pounce * 218 + settle * 8;
-  const reach = interpolate(frame, [63, 78, 86, 112], [0, 0.15, 1, 0.8], { easing: Easing.bezier(0.16, 1, 0.3, 1), ...clamp });
-  const geckoOpacity = interpolate(frame, [78, 87, 90, 110], [1, 1, 0.18, 0.12], { ...clamp });
-  const hit = spring({ frame: frame - 83, fps, config: theme.spring.playful });
-  const titleIn = spring({ frame: frame - 8, fps, config: theme.spring.smooth });
-  const titleOut = interpolate(frame, [52, 68], [1, 0], { easing: theme.ease.in, ...clamp });
-  const finalIn = spring({ frame: frame - 112, fps, config: theme.spring.playful });
-  const finalOut = interpolate(frame, [165, 178], [1, 0], { easing: theme.ease.in, ...clamp });
-  const pulse = 1 + Math.sin(frame / 8) * 0.025;
+  const reach = interpolate(frame, [frameAt(2.1), frameAt(2.6), frameAt(2.87), frameAt(3.73)], [0, 0.15, 1, 0.8], { easing: Easing.bezier(0.16, 1, 0.3, 1), ...clamp });
+  const geckoOpacity = interpolate(frame, [frameAt(2.6), frameAt(2.9), frameAt(3.0), frameAt(3.67)], [1, 1, 0.18, 0.12], { ...clamp });
+  const hit = spring({ frame: frame - frameAt(83 / 30), fps, config: theme.spring.playful });
+  const titleIn = spring({ frame: frame - frameAt(8 / 30), fps, config: theme.spring.smooth });
+  const titleOut = interpolate(frame, [frameAt(52 / 30), frameAt(68 / 30)], [1, 0], { easing: theme.ease.in, ...clamp });
+  const finalIn = spring({ frame: frame - frameAt(112 / 30), fps, config: theme.spring.playful });
+  const finalOut = interpolate(frame, [frameAt(5.5), frameAt(5.93)], [1, 0], { easing: theme.ease.in, ...clamp });
+  const pulse = 1 + Math.sin((frame / fps) * 3.75) * 0.025;
   const vignette = "radial-gradient(ellipse at 50% 45%, transparent 48%, rgba(73, 47, 29, 0.18) 100%)";
 
   return (
@@ -117,15 +122,15 @@ export const CatCicak: React.FC = () => {
         <path d="M575 841 H665 L653 900 H588 Z" fill="#bd775b" />
         <path d="M574 841 Q620 828 666 841 Q665 851 620 855 Q577 852 574 841" fill="#d88d6b" />
 
-        <Gecko x={554} y={554} frame={frame} opacity={geckoOpacity} />
+        <Gecko x={554} y={554} frame={frame} fps={fps} opacity={geckoOpacity} />
 
         {/* Quick, soft action rays are staggered around the catch rather than a violent impact. */}
-        <g transform={`translate(567 553) scale(${hit * (1 - settle * 0.35)})`} opacity={interpolate(frame, [80, 85, 103, 112], [0, 1, 1, 0], { ...clamp })}>
+        <g transform={`translate(567 553) scale(${hit * (1 - settle * 0.35)})`} opacity={interpolate(frame, [frameAt(80 / 30), frameAt(85 / 30), frameAt(103 / 30), frameAt(112 / 30)], [0, 1, 1, 0], { ...clamp })}>
           {Array.from({ length: 8 }, (_, i) => <path key={i} d="M0 -43 V-61" transform={`rotate(${i * 45})`} stroke={theme.colors.accent} strokeWidth="6" strokeLinecap="round" />)}
           <circle r="35" fill="none" stroke={theme.colors.accent} strokeWidth="3" opacity=".55" />
         </g>
 
-        <Cat x={catX} y={catY} frame={frame} reach={reach} pounce={pounce} />
+        <Cat x={catX} y={catY} frame={frame} fps={fps} reach={reach} pounce={pounce} />
       </svg>
 
       {/* 3. Titles and kinetic type, each with a small multi-property entrance. */}
@@ -135,9 +140,9 @@ export const CatCicak: React.FC = () => {
         <div style={{ margin: "18px auto 0", width: 78, height: 7, borderRadius: 9, background: theme.colors.accent, transform: `scaleX(${titleIn})` }} />
       </div>
 
-      <div style={{ position: "absolute", top: 490, right: 56, padding: "12px 18px", borderRadius: 24, background: "rgba(255,249,239,.74)", color: theme.colors.gecko, fontSize: 18, fontWeight: 800, letterSpacing: 1.4, opacity: interpolate(frame, [31, 40, 70, 81], [0, 1, 1, 0], { ...clamp }), transform: `translateY(${interpolate(frame, [31, 40], [12, 0], { easing: theme.ease.out, ...clamp })}px)` }}>TARGET TERDETEKSI</div>
+      <div style={{ position: "absolute", top: 490, right: 56, padding: "12px 18px", borderRadius: 24, background: "rgba(255,249,239,.74)", color: theme.colors.gecko, fontSize: 18, fontWeight: 800, letterSpacing: 1.4, opacity: interpolate(frame, [frameAt(31 / 30), frameAt(40 / 30), frameAt(70 / 30), frameAt(81 / 30)], [0, 1, 1, 0], { ...clamp }), transform: `translateY(${interpolate(frame, [frameAt(31 / 30), frameAt(40 / 30)], [12, 0], { easing: theme.ease.out, ...clamp })}px)` }}>TARGET TERDETEKSI</div>
 
-      <div style={{ position: "absolute", top: 490, left: 185, color: theme.colors.accent, fontSize: 31, fontWeight: 900, letterSpacing: 2, opacity: interpolate(frame, [83, 89, 113, 122], [0, 1, 1, 0], { ...clamp }), transform: `scale(${interpolate(frame, [83, 89], [0.65, 1], { easing: theme.ease.out, ...clamp })}) rotate(-8deg)` }}>TAP!</div>
+      <div style={{ position: "absolute", top: 490, left: 185, color: theme.colors.accent, fontSize: 31, fontWeight: 900, letterSpacing: 2, opacity: interpolate(frame, [frameAt(83 / 30), frameAt(89 / 30), frameAt(113 / 30), frameAt(122 / 30)], [0, 1, 1, 0], { ...clamp }), transform: `scale(${interpolate(frame, [frameAt(83 / 30), frameAt(89 / 30)], [0.65, 1], { easing: theme.ease.out, ...clamp })}) rotate(-8deg)` }}>TAP!</div>
 
       {/* A simple, friendly end beat. */}
       <div style={{ position: "absolute", left: 48, right: 48, bottom: 55, textAlign: "center", opacity: finalIn * finalOut, transform: `translateY(${interpolate(finalIn, [0, 1], [28, 0], clamp)}px) scale(${interpolate(finalIn, [0, 1], [0.92, 1], clamp) * pulse})` }}>
@@ -151,6 +156,13 @@ export const CatCicak: React.FC = () => {
       <AbsoluteFill style={{ pointerEvents: "none", background: "linear-gradient(135deg, rgba(255,239,213,.08), transparent 48%, rgba(122,77,44,.09))", mixBlendMode: "soft-light" }} />
       <AbsoluteFill style={{ pointerEvents: "none", background: vignette }} />
       <Grain frame={frame} />
+
+      {/* Local CC0 SFX from the installed sound-effects skill; no remote audio. */}
+      <Sequence from={frameAt(0.18)}><Audio src={staticFile("audio/sfx/pop.ogg")} volume={0.32} /></Sequence>
+      <Sequence from={frameAt(1.08)}><Audio src={staticFile("audio/sfx/tick.ogg")} volume={0.2} /></Sequence>
+      <Sequence from={frameAt(2.0)}><Audio src={staticFile("audio/sfx/whoosh.ogg")} volume={0.42} /></Sequence>
+      <Sequence from={frameAt(2.75)}><Audio src={staticFile("audio/sfx/impact.ogg")} volume={0.38} /></Sequence>
+      <Sequence from={frameAt(3.75)}><Audio src={staticFile("audio/sfx/ding.ogg")} volume={0.28} /></Sequence>
     </AbsoluteFill>
   );
 };

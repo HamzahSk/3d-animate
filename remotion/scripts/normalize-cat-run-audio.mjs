@@ -30,7 +30,10 @@ const args = [
   "-y", "-hide_banner", "-i", input,
   "-map", "0:v:0", "-map", "0:a:0",
   "-c:v", "copy",
-  "-af", `loudnorm=I=-16:TP=-4:LRA=11:measured_I=${stats.input_i}:measured_TP=${stats.input_tp}:measured_LRA=${stats.input_lra}:measured_thresh=${stats.input_thresh}:offset=${stats.target_offset}:linear=true:print_format=summary`,
+  // loudnorm menambah padding di ujung audio (run pertama jadi 10,1 detik),
+  // jadi audio dipotong tepat 10 detik agar durasi akhir sesuai komposisi.
+  "-af", `loudnorm=I=-16:TP=-4:LRA=11:measured_I=${stats.input_i}:measured_TP=${stats.input_tp}:measured_LRA=${stats.input_lra}:measured_thresh=${stats.input_thresh}:offset=${stats.target_offset}:linear=true:print_format=summary,atrim=end=10,asetpts=N/SR/TB`,
+  "-t", "10",
   "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
   "-movflags", "+faststart", output,
 ];

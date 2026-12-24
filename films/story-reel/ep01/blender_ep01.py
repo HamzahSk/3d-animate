@@ -20,9 +20,10 @@ import bpy
 from mathutils import Vector
 
 FPS = 24
-# Durasi segmen VO hasil render sebelumnya (detik), total 82,32.
+# Durasi segmen VO + jeda 0,30 dtk antar-segmen (sesuai audio reuse), total 82,32.
 DURATIONS = [6.12, 6.94, 7.87, 7.42, 7.92, 7.85, 6.29, 9.24, 8.50, 11.17]
-TOTAL = sum(DURATIONS)
+PAD = 0.30
+TOTAL = sum(DURATIONS) + PAD * len(DURATIONS)
 
 # ---------------------------------------------------------------- util dasar
 def srgb(hexstr):
@@ -631,7 +632,7 @@ def animate(chars, cat, env, lights, cam):
     starts, acc = [], 0.0
     for d in DURATIONS:
         starts.append(acc)
-        acc += d
+        acc += d + PAD
     frame_of = lambda t: max(1, int(round(t * FPS)) + 1)
     total_frames = frame_of(TOTAL)
     phases = {"Rian": 0.0, "Nadia": 1.7, "Mbah": 3.1, "Bimo": 4.6}
@@ -687,7 +688,7 @@ def animate(chars, cat, env, lights, cam):
         # stiker + payung mengikuti Nadia
         nadia = scene["chars"].get("Nadia")
         for obj, flag, off in ((env["sticker"], "sticker", (0, -0.42, 0.95)),
-                               (env["umbrella"], "umbrella", (0.42, -0.05, 0.55))):
+                               (env["umbrella"], "umbrella", (0.62, 0.10, 0.95))):
             if scene.get(flag) and nadia:
                 nx, ny = nadia[0], nadia[1]
                 sc = chars["Nadia"]["scale"]
@@ -731,6 +732,7 @@ def animate(chars, cat, env, lights, cam):
                 key(ch["mouth"], f, scale=(1, 1, m))
         # kamera: hard cut + push-in pelan
         (tx, ty, tz), dist = scene["cam"]
+        dist *= 1.30  # pull-back: signage & karakter tidak terpotong
         for f, d in ((f0, dist), (f1, dist * 0.92)):
             loc = Vector((tx + 0.35, ty - d, tz + 0.55))
             direction = Vector((tx, ty, tz)) - loc
@@ -742,16 +744,16 @@ def animate(chars, cat, env, lights, cam):
 
 def add_title():
     """Judul besar 3D di pembuka, melayang di depan pos ronda, hilang scene 2."""
-    grp = empty("Title", (0, -0.6, 3.15))
-    text_obj("title1", "KENTONGAN", (0, 0, 0.42), 0.62,
+    grp = empty("Title", (0, -0.2, 3.45))
+    text_obj("title1", "KENTONGAN", (0, 0, 0.30), 0.40,
              mat("title_cream", "#fff0cd", rough=0.4, emission="#ffdf9e", estr=0.35), grp)
-    text_obj("title2", "BIRU", (0, 0, -0.28), 0.72,
+    text_obj("title2", "BIRU", (0, 0, -0.22), 0.48,
              mat("title_blue", "#5db2ff", rough=0.4, emission="#3d9bff", estr=0.4), grp)
     f_end = int(round(DURATIONS[0] * FPS))
-    key(grp, 1, loc=(0, -0.6, 2.7), scale=(0.001,) * 3)
-    key(grp, 10, loc=(0, -0.6, 3.15), scale=(1, 1, 1))
-    key(grp, max(11, f_end - 14), loc=(0, -0.6, 3.22), scale=(1, 1, 1))
-    key(grp, f_end, loc=(0, -0.6, 3.6), scale=(0.001,) * 3)
+    key(grp, 1, loc=(0, -0.2, 3.1), scale=(0.001,) * 3)
+    key(grp, 10, loc=(0, -0.2, 3.45), scale=(1, 1, 1))
+    key(grp, max(11, f_end - 14), loc=(0, -0.2, 3.50), scale=(1, 1, 1))
+    key(grp, f_end, loc=(0, -0.2, 3.85), scale=(0.001,) * 3)
     key(grp, f_end + 2, scale=(0.001,) * 3)
 
 # ---------------------------------------------------------------- main
@@ -796,7 +798,7 @@ def main():
     lights = build_lights()
 
     cam_data = bpy.data.cameras.new("Cam")
-    cam_data.lens = 42
+    cam_data.lens = 38
     cam_data.dof.use_dof = True
     cam_data.dof.focus_distance = 5.2
     cam_data.dof.aperture_fstop = 5.6
@@ -812,9 +814,9 @@ def main():
     scene.cycles.device = "GPU"
     scene.cycles.samples = args.samples
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.05
+    scene.cycles.adaptive_threshold = 0.10
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoiser = "OPTIX"
     scene.cycles.max_bounces = 4
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2

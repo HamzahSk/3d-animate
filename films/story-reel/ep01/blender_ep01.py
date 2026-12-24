@@ -816,7 +816,8 @@ def main():
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.10
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPTIX"
+    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    scene.cycles.denoising_prefilter = "FAST"
     scene.cycles.max_bounces = 4
     scene.cycles.diffuse_bounces = 2
     scene.cycles.glossy_bounces = 2

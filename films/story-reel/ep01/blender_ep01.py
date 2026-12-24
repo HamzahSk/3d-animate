@@ -766,6 +766,7 @@ def main():
     ap.add_argument("--frame-start", type=int, default=1)
     ap.add_argument("--frame-end", type=int, default=0)
     ap.add_argument("--still", default="", help="daftar frame pisah koma")
+    ap.add_argument("--denoise", type=int, default=1, help="1=OIDN, 0=tanpa denoise")
     ap.add_argument("--width", type=int, default=720)
     ap.add_argument("--height", type=int, default=1280)
     args = ap.parse_args(argv)
@@ -815,7 +816,7 @@ def main():
     scene.cycles.samples = args.samples
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.10
-    scene.cycles.use_denoising = True
+    scene.cycles.use_denoising = bool(args.denoise)
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_prefilter = "FAST"
     scene.cycles.max_bounces = 4

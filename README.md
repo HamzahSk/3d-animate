@@ -21,7 +21,7 @@ kode, timeline, subtitle, dan skrip build. Lihat `agent-arena.md` untuk instruks
 - `.opencode/skills/sound-effects/` - skill audio dari [Barty-Bart/motion-graphics](https://github.com/Barty-Bart/motion-graphics) (MIT; 1.890 stars saat dipasang), beserta library efek CC0 lokal
 - `.opencode/skills/lemo-opuscar/` - skill **Lemo-Opuscar** (99 gaya film yang dibuat murni dengan kode), diinstal dari [lemomo-ai/lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar)
 - `plugins/lemo-opuscar/` + `.claude-plugin/marketplace.json` - plugin Claude Code yang setara (marketplace `lemolab`)
-- `remotion/` - project Remotion: animasi kucing menangkap cicak (720×1280, 10 detik, 30 fps) dan film sains black hole (1080×1920, 90 detik)
+- `remotion/` - project Remotion: animasi kucing menangkap cicak (720×1280, 10 detik, 30 fps), animasi kucing berlari mengejar kupu-kupu (1080×1920, 10 detik, 30 fps), dan film sains black hole (1080×1920, 90 detik)
 - `films/kucing-senja/` - sumber film uji **Kucing Senja** (gaya *Silhouette Rhythm*, 24 detik, 1920×1080, 30 fps)
 - `lemo-opuscar/` - library gaya yang diunduh oleh skill (di-ignore Git; lihat `scripts/setup-lemo-opuscar.sh`)
 - `vendor/` - ffmpeg 9 statis, shim `ffprobe`, dan library NSS untuk headless Chromium (di-ignore Git)
@@ -32,6 +32,7 @@ kode, timeline, subtitle, dan skrip build. Lihat `agent-arena.md` untuk instruks
 |---|---|---|
 | `OpenCode Animation CI` (`.github/workflows/opencode-animation.yml`) | manual (`prompt`, `model`, `commit_result`) | `opencode-animation-output` |
 | `Remotion Video Render` (`.github/workflows/remotion-render.yml`) | push `remotion/**` / manual | `cat-catching-gecko-video`, `cat-catching-gecko-inspection-frames` |
+| `Cat Running Render` (`.github/workflows/cat-run-render.yml`) | push file CatRun / manual | `cat-running-video`, `cat-running-inspection-frames` |
 | `Black Hole Science Short` (`.github/workflows/black-hole-render.yml`) | push `remotion/**` / manual | video + frame inspeksi |
 | `Lemo Opuscar Render` (`.github/workflows/lemo-opuscar-render.yml`) | push `films/**` / manual (`film`, `fps`, `size`) | `lemo-opuscar-film`, `lemo-opuscar-frames` |
 
@@ -101,6 +102,12 @@ npm run normalize
 ```
 
 Render 10 detik pada 30 fps dengan desain karakter lebih rinci, aksi menerkam yang diberi easing, pencahayaan golden-hour, bayangan, dan debu bercahaya. Audio mencampur foley CC0 lokal dengan meong/purr prosedural yang dibuat tanpa layanan hosted; `npm run normalize` menargetkan sekitar -16 LUFS dan true peak -4 dBFS. Video dan frame inspeksi tersimpan di `remotion/out/` (di-ignore Git). Jalankan `python3 scripts/create-cat-audio.py` dari direktori `remotion/` untuk membuat ulang vokalisasi lokal. GitHub Actions workflow `.github/workflows/remotion-render.yml` berjalan saat file Remotion berubah atau dapat dipicu manual dari tab **Actions → Remotion Video Render → Run workflow**. MP4 diunggah sebagai artifact khusus `cat-catching-gecko-video`; tiga still pembuka, momen tangkap, dan ending diunggah terpisah sebagai `cat-catching-gecko-inspection-frames`. Render test ini tidak memerlukan API key.
+
+## Animasi Remotion: kucing berlari
+
+Komposisi `CatRun` (`remotion/src/scenes/CatRun.tsx`) adalah animasi vertikal 10 detik (1080×1920, 30 fps): kucing tabby oranye berlari-larian mengejar kupu-kupu di padang rumput saat matahari terbit — gallop dengan kaki beda fase, badan stretch/squash, ekor streaming, lompatan melewati batang kayu, putar balik mengejar kupu-kupu, lalu melambat, mengeong, dan mendengkur. Pencahayaan jadi fitur utama: langit fajar, glow matahari + god rays, rim light di bulu kucing, bayangan panjang yang mengikuti lompatan, serbuk sari melayang, color grade hangat, grain, dan vignette. Audio lokal saja (foley CC0 + meong/purr sintetis lokal, tick langkah kaki ritmis, whoosh, impact, pop, ding) dinormalisasi menuju sekitar -16 LUFS / true peak -4 dBFS; detail cue dan provenans ada di `remotion/CAT-RUN.md`.
+
+Render lewat GitHub Actions workflow `.github/workflows/cat-run-render.yml` (**Actions → Cat Running Render → Run workflow**, atau otomatis saat file CatRun berubah): typecheck, render, normalisasi, still inspeksi, dan verifikasi 1080×1920, 30 fps, 10 detik, audio, serta loudness. MP4 diunggah sebagai artifact `cat-running-video` dan still sebagai `cat-running-inspection-frames` (retensi 14 hari). Untuk lokal: `npm run render:catrun` lalu `npm run normalize:catrun` dari direktori `remotion/`.
 
 ## Film sains Remotion: black hole
 

@@ -46,12 +46,26 @@ run([
 renameSync(output, input);
 
 // loudnorm linear bisa meleset dari target pada mix yang sangat dinamis
-// (run kedua terukur -18,3 LUFS), jadi hasil akhir diukur lagi dan gain-nya
-// dikoreksi menuju -16 LUFS dengan limiter true peak -4 dBFS.
+// (run kedua dan ketiga terukur -18,3 LUFS oleh ebur128, padahal pengukuran
+// loudnorm sendiri mengira sudah -16), jadi hasil akhir diukur dengan
+// ebur128 — alat ukur yang sama dengan step verifikasi workflow — lalu
+// gain-nya dikoreksi menuju -16 LUFS dengan limiter true peak -4 dBFS.
+const measureEbur = (file) => {
+  const log = run([
+    "-hide_banner", "-nostats", "-i", file,
+    "-af", "ebur128=peak=true",
+    "-f", "null", "-",
+  ]);
+  const integrated = log.match(/Integrated loudness:\s*\n\s*I:\s*(-?[\d.]+) LUFS/);
+  const peak = log.match(/True peak:\s*\n\s*Peak:\s*(-?[\d.]+) dBFS/);
+  if (!integrated || !peak) throw new Error("Could not read ebur128 loudness analysis.");
+  return { integrated: Number(integrated[1]), peak: Number(peak[1]) };
+};
+
 for (let attempt = 0; attempt < 2; attempt++) {
-  const measured = measure(input);
-  const gain = TARGET_I - Number(measured.input_i);
-  console.log(`Measured ${measured.input_i} LUFS / ${measured.input_tp} dBTP; correction gain ${gain.toFixed(2)} dB.`);
+  const measured = measureEbur(input);
+  const gain = TARGET_I - measured.integrated;
+  console.log(`Measured ${measured.integrated} LUFS / ${measured.peak} dBTP; correction gain ${gain.toFixed(2)} dB.`);
   if (Math.abs(gain) <= 0.3) break;
   run([
     "-y", "-hide_banner", "-i", input,
@@ -65,5 +79,5 @@ for (let attempt = 0; attempt < 2; attempt++) {
   renameSync(output, input);
 }
 
-const finalStats = measure(input);
-console.log(`Final loudness ${finalStats.input_i} LUFS / ${finalStats.input_tp} dBTP in ${input}`);
+const finalStats = measureEbur(input);
+console.log(`Final loudness ${finalStats.integrated} LUFS / ${finalStats.peak} dBTP in ${input}`);

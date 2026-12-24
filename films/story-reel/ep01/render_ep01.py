@@ -476,7 +476,16 @@ async def synth_vo(text, path):
             import ssl
             import edge_tts.communicate as _comm
             _comm.SSL_CTX = ssl.create_default_context(cafile=str(ca))
-    await edge_tts.Communicate(text, VOICE, rate="+20%", **kwargs).save(str(path))
+    try:
+        await edge_tts.Communicate(text, VOICE, rate="+20%", **kwargs).save(str(path))
+    except Exception as exc:  # edge-tts sering memblokir IP datacenter (Colab/VM)
+        print(f"  edge-tts gagal ({type(exc).__name__}), fallback gTTS…", flush=True)
+        from gtts import gTTS
+        tmp = Path(str(path) + ".gtts.mp3")
+        gTTS(text, lang="id").save(str(tmp))
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(tmp),
+                        "-filter:a", "atempo=1.15", str(path)], check=True)
+        tmp.unlink(missing_ok=True)
 
 def placeholder_wav(text, path):
     """Nada mirip ritme bicara untuk test offline; durasi ~2,7 kata/detik."""

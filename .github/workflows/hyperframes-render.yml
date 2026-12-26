@@ -20,7 +20,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npx --yes hyperframes browser ensure
       - run: npx --yes hyperframes lint
-      - run: npx --yes hyperframes render --output out/dito.mp4
+      - run: npx --yes hyperframes render --output out/dito-raw.mp4
+      - name: Kompres video (target maks ~5 MB per 10 detik 1080p)
+        run: |
+          ffmpeg -y -i out/dito-raw.mp4 -c:v libx264 -preset slow -crf 23 -maxrate 3500k -bufsize 7000k -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart out/dito.mp4
+          rm out/dito-raw.mp4
+          ls -lh out/dito.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration,size -of default=noprint_wrappers=1 out/dito.mp4
       - name: Frame inspeksi
         run: |
           for t in 1 4 6.5 7.9 9.5; do ffmpeg -y -ss $t -i out/dito.mp4 -frames:v 1 out/frame_$t.png; done

@@ -156,16 +156,26 @@ function yawAt(t){
 }
 // fase langkah kontinu (rad): jalan -> diam -> langkah pivot -> lari
 function phiAt(t){
- if(t<5)return t*7.4;
- if(t<8.12)return 37;
- return 37+(t-8.12)*11.5;
+ // v8: fase langkah TERUS BERJALAN saat badan menoleh/berputar di tempat
+ // (turn-in-place steps) — dulu phi beku 5-8,12 dtk sehingga kaki membeku
+ // melangkah ke depan sementara badan noleh (kritik Aza v7).
+ if(t<4.5)return t*7.4;                                   // jalan: 33,3
+ if(t<5.65)return 33.3+(t-4.5)*5.6;                       // langkah kecil memutar menghadap kucing
+ if(t<7.5)return 39.74;                                   // diam menghadap kucing
+ if(t<8.18)return 39.74+(t-7.5)*4.6;                      // shuffle kaget mulai berbalik
+ return 42.87+(t-8.18)*11.5;                              // pivot berbalik -> lari
 }
 // amplitudo gerak: mereda saat berhenti, langkah kecil saat pivot berbalik,
 // naik penuh saat lari. Tidak ada lompatan amplitudo yang menyentak.
 function ampAt(t){
- if(t<5.15)return 1-easeN((t-4.6)/.55);
- if(t<8.12)return 0;
- if(t<8.9)return .38+.62*easeN((t-8.55)/.35);   // pivot dulu, baru lari
+ // v8: amplitudo tidak lagi 0 saat noleh — kaki melangkah kecil mengikuti
+ // putaran badan (heading kaki = heading badan), baru diam saat benar-benar
+ // berhenti menghadap kucing, lalu shuffle lagi saat kaget/berbalik.
+ if(t<4.6)return 1;
+ if(t<5.65)return 1-.48*easeN((t-4.6)/1.05);     // melambat jadi langkah putar .52
+ if(t<7.5)return .52-.44*easeN((t-5.65)/.5);     // settle diam .08 (geser berat halus)
+ if(t<8.18)return .08+.42*easeN((t-7.5)/.68);    // shuffle berbalik .5
+ if(t<8.9)return .5+.5*easeN((t-8.55)/.35);      // pivot dulu, baru lari
  return 1;
 }
 const runAt=t=>t>8.55;
@@ -393,7 +403,12 @@ function drawKid(t,fishInHand,camAz=0){
  const hipSway=Math.sin(phi)*6.5*amp*widthS,shoSway=-Math.sin(phi)*5*amp*widthS;
  const hipX=256+hipSway-lean*26,shoX=256+shoSway+lean*34; // counter-rotation pinggul vs bahu + lean
  const e=exprAt(t),eEye=exprAt(Math.min(10,t+.09));
- const groundY=618,stride=(run?86:62)*amp,liftH=(run?54:32)*amp;
+ const groundY=618;
+ // laju putaran heading badan: saat noleh/berbalik langkah memendek &
+ // terangkat lebih tinggi (pivot), arah langkah = heading badan saat itu
+ const turnRate=(yawAt(Math.min(10,t+.05))-yawAt(Math.max(0,t-.05)))/.1;
+ const turnAmp=run?0:Math.min(1,Math.abs(turnRate)/1.1);
+ const stride=(run?86:62)*amp*(1-.45*turnAmp),liftH=(run?54:32)*amp*(1+.35*turnAmp);
  // ---- KAKI: kiri (side -1) & kanan (side +1), fase berlawanan persis ----
  // Kaki jauh (tertutup badan saat profil) digambar dulu & lebih gelap.
  const legs=[-1,1].map(side=>{
@@ -408,7 +423,7 @@ function drawKid(t,fishInHand,camAz=0){
   //   penonton turun di layar + sepatu membesar (perspektif), kaki yang
   //   tertinggal naik + mengecil; stance tetap terkunci di tanah dunia
   //   karena gx bergerak linear mundur relatif badan (foot planting)
-  const fx=hx+gt.gx*stride*sinY+side*13*widthS*(1-.35*prof);
+  const fx=hx+gt.gx*stride*sinY+side*13*widthS*(1-.35*prof)-side*turnAmp*gt.lift*16*cosY; // langkah menyilang saat pivot noleh
   const fy=groundY-gt.lift*liftH*(.72+.28*prof)+gt.gx*17*cosY*amp-side*sinY*3;
   // lutut menekuk ke arah hadap dunia: pole IK kontinu mengikuti sin(yaw),
   // menghadap kamera lutut menunjuk penonton (pole menyamping -> 0)
@@ -780,7 +795,10 @@ function key(K,t){const n=K.length-1;let i=0;while(i<n-1&&t>=K[i+1][0])i++;const
  const m=(k,j)=>k<=0||k>=n?0:(K[k+1][j]-K[k-1][j])/(K[k+1][0]-K[k-1][0]);
  return a.slice(1).map((_,x)=>{const j=x+1;return (2*u3-3*u2+1)*a[j]+(u3-2*u2+u)*h*m(i,j)+(-2*u3+3*u2)*b[j]+(u3-u2)*h*m(i+1,j)})}
 // [t, posX,posY,posZ, targetX,targetY,targetZ, fov]
-const CAM=[[0,.8,.7,1,0,1,-4,62],[1.3,.1,.85,2,0,1,-3,58],[2.5,-.5,.95,3,.2,1,-2,54],[3.8,-1.35,.8,4.2,.6,.8,-1.6,47],[5,-1.2,.85,4.8,.5,.9,-1,45],[6.2,-.5,1.3,5.2,.3,1,-.7,43],[7.4,.5,1.2,4.7,.4,1,-.6,41],[8.3,.6,1.7,5.4,0,1,-1.2,54],[10,-.4,4.4,7.6,0,.6,-5,65]];
+// v8 framing: kamera mundur & fov dilebarkan, target di antara Dito dan
+// kucing, agar karakter utuh (kepala-kaki-tangan-ikan) selama rotasi/orbit
+// kamera — angle tetap berubah-ubah, yang diperbaiki margin amannya.
+const CAM=[[0,1,.9,2.2,0,1,-4,58],[1.3,.2,1,3.2,0,1,-3,55],[2.5,-.7,1.1,4.2,.3,1,-2.4,52],[3.8,-1.7,1,5.6,.45,.95,-1.6,50],[5,-1.6,1,6.4,.45,.95,-.9,48],[6.2,-.7,1.45,6.8,.4,1,-.8,46],[7.4,.7,1.35,6.2,.4,1,-.7,46],[8.3,.8,1.9,7,0,1,-1.2,52],[10,-.5,4.6,8.4,0,.6,-5,62]];
 const WORDS=[[0,"Dito pulang"],[1.1,"bawa ikan"],[1.8,"goreng."],[2.7,"Dia nggak"],[3.6,"sendirian."],[5.1,"Dito berhenti."],[6.3,"Kucing berhenti."],[7.5,"Sekali lompat,"],[8.5,"ikannya"],[9.2,"hilang!"]];
 function ambient(t){U.value=t;
  F.forEach((l,i)=>l.rotation.z=Math.sin(t*1.4+i)*.04);

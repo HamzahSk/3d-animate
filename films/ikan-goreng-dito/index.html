@@ -83,7 +83,7 @@ const B=[0,1,2,3].map(i=>{const g=new THREE.Group(),m=new THREE.MeshBasicMateria
 // karakter 2D — rig parametrik, digambar ulang tiap frame dari fungsi murni t
 function draw(fn){return tex(512,640,g=>{g.lineCap=g.lineJoin='round';g.strokeStyle='#1c1418';
  const s=(fill,path,lw=14)=>{g.beginPath();path();g.lineWidth=lw;if(fill){g.fillStyle=fill;g.fill()}g.stroke()};fn(g,s)})}
-const fishTex=draw((g,s)=>{s('#c8791f',()=>{g.moveTo(360,320);g.lineTo(470,230);g.lineTo(470,410);g.closePath()});s('#e8a23a',()=>g.ellipse(230,320,160,90,0,0,7));s('#1c1418',()=>g.arc(135,300,14,0,7),6)});
+let fishTex;
 // canvas dinamis karakter (tekstur diperbarui per frame, deterministik dari t)
 function dynTex(){const c=document.createElement('canvas');c.width=512;c.height=640;const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return{c,g:c.getContext('2d'),t}}
 const kidC=dynTex(),catC=dynTex();
@@ -129,118 +129,508 @@ function limb(g,x1,y1,x2,y2,x3,y3,w1,w2,color){
  g.strokeStyle=color;g.lineWidth=w1;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
  g.lineWidth=w2;g.beginPath();g.moveTo(x2,y2);g.lineTo(x3,y3);g.stroke();
 }
-function drawKid(t){
+// ===== RIG DITO v6 =====================================================
+// Perbaikan atas kritik Aza: (1) ikan beneran dipegang tangan, (2) kaki
+// kiri & kanan benar dan melangkah smooth (gait stance/swing, foot-lock,
+// heel-toe roll), (3) ayunan tangan natural tidak seperti robot (easing
+// harmonik + lag siku/pergelangan + beban ikan meredam ayunan), (4) badan
+// benar-benar berbalik lewat pose 3/4 -> profil -> punggung, bukan flip.
+// Semua pose fungsi murni t (seekable, deterministik untuk HyperFrames).
+
+// --- parameter pose global sebagai fungsi murni t ------------------------
+// yaw: 0 = menghadap kamera, +PI/2 = profil kanan (ke kucing),
+//      PI = punggung (lari menjauh). Berputar kontinu, tidak pernah flip.
+function yawAt(t){
+ const K=[[0,.52],[4.5,.52],[5.65,1.34],[7.5,1.34],[7.95,.26],[8.18,.26],
+          [8.92,Math.PI],[10,Math.PI]];
+ let i=0;while(i<K.length-2&&t>=K[i+1][0])i++;
+ const a=K[i],b=K[i+1],p=easeN((t-a[0])/(b[0]-a[0]));
+ // ease in-out kubik: putaran mulai & berhenti pelan, tengah lebih cepat
+ const q=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+ return lerpN(a[1],b[1],q);
+}
+// fase langkah kontinu (rad): jalan -> diam -> langkah pivot -> lari
+function phiAt(t){
+ if(t<5)return t*7.4;
+ if(t<8.12)return 37;
+ return 37+(t-8.12)*11.5;
+}
+// amplitudo gerak: mereda saat berhenti, langkah kecil saat pivot berbalik,
+// naik penuh saat lari. Tidak ada lompatan amplitudo yang menyentak.
+function ampAt(t){
+ if(t<5.15)return 1-easeN((t-4.6)/.55);
+ if(t<8.12)return 0;
+ if(t<8.9)return .38+.62*easeN((t-8.55)/.35);   // pivot dulu, baru lari
+ return 1;
+}
+const runAt=t=>t>8.55;
+// jendela akting tangan (anticipation -> aksi -> settle), fungsi murni t
+const actWin=t=>({
+ show:win(t,1.65,1.95,2.45,2.8),        // pamer ikan ke kamera
+ point:win(t,5.45,5.8,7.05,7.45),       // menuding kucing pakai ikan
+ up:win(t,7.8,7.97,8.28,8.62),          // tangan terangkat kaget
+ reach:win(t,8.32,8.68,9.55,10.1),      // meraih ikan yang direbut
+});
+
+// --- gait cycle kaki ------------------------------------------------------
+// Satu siklus = stance 55% (telapak menapak, bergerak mundur relatif badan
+// dengan kecepatan nyaris konstan = foot-lock, tidak meluncur) + swing 45%
+// (kaki terangkat kurva sinus halus, lutut menekuk, mendarat tumit dulu).
+// Mengembalikan posisi relatif kaki: gx -1..1 (depan-belakang), lift px,
+// pitch sepatu (heel-strike -> flat -> toe-off), dan fase untuk shading.
+function gait(phase){
+ const p=((phase%1)+1)%1, ST=.55;
+ if(p<ST){const q=p/ST;
+  return{gx:1-2*q,lift:0,stance:true,
+   // tumit menyentuh (jari naik) -> flat di tengah -> tumit terangkat
+   pitch:q<.22?lerpN(-.34,0,easeN(q/.22)):q>.68?lerpN(0,.5,easeN((q-.68)/.32)):0,
+   knee:.12+.3*Math.sin(q*Math.PI)};}        // lutut sedikit menekuk menahan beban
+ const q=(p-ST)/(1-ST);
+ const e=q*q*(3-2*q);                          // swing ease in-out, tanpa sentak
+ return{gx:-1+2*e,lift:Math.sin(q*Math.PI),stance:false,
+  pitch:lerpN(.5,-.34,easeN(q)),                 // jari menunjuk bawah lalu siap mendarat
+  knee:Math.sin(q*Math.PI)};                     // lutut menekuk maksimal di tengah swing
+}
+
+// --- ayunan tangan natural -------------------------------------------------
+// Sudut bahu = sinus + harmonik ke-2 (asimetri maju/mundur seperti manusia,
+// bukan kecepatan sudut konstan ala robot). Siku & pergelangan dievaluasi
+// pada waktu lampau (lag) sehingga mengikuti dengan kelenturan berantai.
+function swingAt(t,side,load){
+ const phi=phiAt(t),amp=ampAt(t),run=runAt(t);
+ const ph=side>0?Math.PI:0;                     // counter-swing lawan kaki se-sisi
+ const A=(run?.78:.52)*amp*(1-load*.62);        // tangan bawa ikan: ayunan teredam beban
+ const th=A*(Math.sin(phi+ph)+.22*Math.sin(2*(phi+ph)+.7)+.08*Math.sin(3*(phi+ph)));
+ // amplitudo bernapas halus, tidak monoton
+ const breathe=1+.1*Math.sin(t*1.7+side*2.1);
+ return th*breathe;
+}
+// FK dua segmen: bahu -> siku (lag .085 dtk) -> pergelangan (lag .17 dtk)
+function armFK(t,side,sx,sy,load){
+ const th=swingAt(t,side,load);
+ const thE=swingAt(t-.085,side,load),thW=swingAt(t-.17,side,load);
+ const run=runAt(t),amp=ampAt(t);
+ // siku menekuk lebih saat tangan maju / lari / membawa beban
+ const bend=(.34+.5*Math.max(0,Math.sin(phiAt(t)+(side>0?Math.PI:0)))*amp
+             +(run?.55:0)+load*.85)*(side>0?1:-1);
+ const a1=Math.PI/2+th;                          // sudut lengan atas dari horizontal
+ const ex=sx+Math.cos(a1)*side*0+Math.sin(th)*72*1+side*10;
+ const ey=sy+Math.cos(th)*72;
+ const a2=thE+bend*.55;
+ const hx=ex+Math.sin(a2)*66+side*6;
+ const hy=ey+Math.cos(a2)*66-load*16;
+ // pergelangan tertinggal lagi: arah telapak dari sudut paling lampau
+ const wrist=thW+bend*.8;
+ return{sx,sy,ex,ey,hx,hy,th,wrist,bend};
+}
+
+// --- ikan goreng detail (digambar di genggaman / sprite saat direbut) -----
+// Titik genggam = pangkal ekor di (0,0); badan ikan menjuntai ke bawah-kiri
+// mengikuti sudut `ang`. Sisik, sirip, bekas bakaran, mata, uap.
+function drawFishShape(g,ang,scale,t,steam){
+ g.save();g.rotate(ang);g.scale(scale,scale);
+ const ink='#2b1d16';
+ // ekor (di titik genggam, terjepit jari)
+ g.beginPath();g.moveTo(2,-4);g.lineTo(46,-40);g.quadraticCurveTo(38,0,46,40);
+ g.lineTo(2,6);g.closePath();
+ const tg=g.createLinearGradient(0,-40,46,40);
+ tg.addColorStop(0,'#e8932e');tg.addColorStop(1,'#b85e10');
+ g.fillStyle=tg;g.fill();g.lineWidth=9;g.strokeStyle=ink;g.stroke();
+ g.strokeStyle='rgba(120,58,8,.65)';g.lineWidth=5;
+ [-22,0,22].forEach(y=>{g.beginPath();g.moveTo(8,y*.3);g.lineTo(40,y);g.stroke()});
+ // badan: bentuk tetes meruncing ke kepala di kiri-bawah
+ const bg=g.createLinearGradient(-190,-70,10,80);
+ bg.addColorStop(0,'#f7c65c');bg.addColorStop(.45,'#eda63a');
+ bg.addColorStop(.8,'#d9821e');bg.addColorStop(1,'#b85e10');
+ g.beginPath();
+ g.moveTo(6,-16);
+ g.bezierCurveTo(-60,-72,-150,-74,-196,-30);
+ g.bezierCurveTo(-222,-4,-222,10,-196,34);
+ g.bezierCurveTo(-148,76,-58,70,6,18);
+ g.closePath();g.fillStyle=bg;g.fill();g.lineWidth=10;g.strokeStyle=ink;g.stroke();
+ g.save();g.clip();
+ // perut lebih terang + punggung gelap (volume)
+ g.beginPath();g.ellipse(-96,52,118,42,-.06,0,7);g.fillStyle='rgba(255,226,160,.75)';g.fill();
+ g.beginPath();g.ellipse(-92,-58,120,40,-.05,0,7);g.fillStyle='rgba(146,72,10,.5)';g.fill();
+ // sisik: baris busur berselang
+ g.strokeStyle='rgba(146,72,10,.55)';g.lineWidth=4.5;
+ for(let r=0;r<4;r++)for(let c=0;c<6;c++){
+  const x=-168+c*30+(r%2)*15,y=-34+r*24;
+  g.beginPath();g.arc(x,y,15,.15*Math.PI,.85*Math.PI);g.stroke();}
+ // bekas bakaran diagonal
+ g.strokeStyle='rgba(90,42,6,.5)';g.lineWidth=9;g.lineCap='round';
+ [-150,-104,-58].forEach(x=>{g.beginPath();g.moveTo(x,-44);g.lineTo(x+20,40);g.stroke()});
+ // kilau minyak
+ g.beginPath();g.ellipse(-120,-30,58,15,-.35,0,7);
+ g.fillStyle='rgba(255,244,200,.5)';g.fill();
+ g.restore();
+ // sirip punggung & sirip dada
+ g.beginPath();g.moveTo(-128,-56);g.quadraticCurveTo(-96,-96,-58,-62);
+ g.quadraticCurveTo(-94,-48,-128,-56);g.closePath();
+ g.fillStyle='#e8932e';g.fill();g.lineWidth=8;g.strokeStyle=ink;g.stroke();
+ g.beginPath();g.moveTo(-140,26);g.quadraticCurveTo(-104,58,-78,34);
+ g.quadraticCurveTo(-112,16,-140,26);g.closePath();
+ g.fillStyle='#e8932e';g.fill();g.stroke();
+ // insang, mata (X pusing), mulut
+ g.beginPath();g.arc(-158,2,40,-1.1,1.1);g.lineWidth=7;
+ g.strokeStyle='rgba(120,58,8,.8)';g.stroke();
+ g.beginPath();g.arc(-188,-14,13,0,7);g.fillStyle='#fff8ec';g.fill();
+ g.lineWidth=6;g.strokeStyle=ink;g.stroke();
+ g.lineWidth=5;g.beginPath();
+ g.moveTo(-194,-20);g.lineTo(-182,-8);g.moveTo(-182,-20);g.lineTo(-194,-8);g.stroke();
+ g.beginPath();g.arc(-206,16,9,.4,2.6);g.lineWidth=6;g.stroke();
+ // uap hangat naik berputar (deterministik dari t)
+ if(steam)for(let i=0;i<3;i++){
+  const u=((t*.45+i/3)%1),x=-150+i*52+Math.sin(t*2.4+i*2)*7,y=-64-u*58;
+  g.beginPath();g.moveTo(x,y+16);
+  g.bezierCurveTo(x-9,y+4,x+9,y-6,x,y-18);
+  g.strokeStyle=`rgba(255,250,240,${.55*(1-u)})`;g.lineWidth=6;g.stroke();}
+ g.restore();
+}
+// jari menggenggam: tiga jari melilit pangkal ekor + ibu jari di depan
+function drawGrip(g,x,y,ang,open){
+ g.save();g.translate(x,y);g.rotate(ang);
+ const skin='#fff6e8',ink='#2b1d16';
+ for(let i=0;i<3;i++){
+  g.save();g.translate(-4+i*11,-13+i*3);g.rotate(.5+open*.7+i*.16);
+  g.beginPath();g.ellipse(0,13,8.5,17,0,0,7);
+  g.fillStyle=skin;g.fill();g.lineWidth=6.5;g.strokeStyle=ink;g.stroke();
+  g.beginPath();g.ellipse(0,24,5,6,0,0,7);g.fillStyle='#ffd9c2';g.fill();
+  g.restore();}
+ // ibu jari menekan dari sisi lain
+ g.save();g.translate(16,8);g.rotate(-.9-open*.5);
+ g.beginPath();g.ellipse(0,12,8,16,0,0,7);
+ g.fillStyle=skin;g.fill();g.lineWidth=6.5;g.strokeStyle=ink;g.stroke();
+ g.restore();g.restore();
+}
+// telapak tangan bebas: jari rileks / menunjuk / terbuka kaget
+function drawHand(g,x,y,ang,mode){
+ g.save();g.translate(x,y);g.rotate(ang);
+ const skin='#fff6e8',ink='#2b1d16';
+ g.beginPath();g.ellipse(0,4,16,18,0,0,7);
+ g.fillStyle=skin;g.fill();g.lineWidth=7;g.strokeStyle=ink;g.stroke();
+ const spread=mode=='open'?.55:mode=='point'?.12:.3;
+ for(let i=0;i<4;i++){
+  const a=-.75+i*.5*spread*2+(mode=='point'&&i==1?0:.25);
+  const len=mode=='point'?(i==1?30:13):mode=='open'?24:19;
+  g.save();g.translate(Math.sin(a)*11,14);g.rotate(a);
+  g.beginPath();g.ellipse(0,len/2,6,len/2+3,0,0,7);
+  g.fillStyle=skin;g.fill();g.lineWidth=6;g.strokeStyle=ink;g.stroke();
+  g.restore();}
+ g.save();g.translate(-15,6);g.rotate(-.8);
+ g.beginPath();g.ellipse(0,9,6,12,0,0,7);
+ g.fillStyle=skin;g.fill();g.lineWidth=6;g.strokeStyle=ink;g.stroke();
+ g.restore();g.restore();
+}
+// sepatu kiri/kanan: sol, toe-cap, tali; pitch heel-toe dari gait;
+// arah jari mengikuti hadap badan (profil = menyamping, depan = ke kamera)
+function drawShoe(g,x,y,pitch,toeDir,far,frontness){
+ g.save();g.translate(x,y);g.rotate(pitch*toeDir);
+ const ink='#2b1d16',len=30+16*Math.abs(toeDir);
+ const body=far?'#d8d2c6':'#f7f3ea',accent=far?'#a8231c':'#d8342c';
+ // sol
+ g.beginPath();g.ellipse(toeDir*10,-4,len,11,0,0,7);
+ g.fillStyle='#3a2c26';g.fill();g.lineWidth=7;g.strokeStyle=ink;g.stroke();
+ // badan sepatu
+ g.beginPath();g.ellipse(toeDir*8,-13,len-3,13,0,Math.PI,0);
+ g.quadraticCurveTo(toeDir*(len+4),-4,toeDir*8,-3);
+ g.quadraticCurveTo(-toeDir*(len-8),-4,-toeDir*(len-12),-13);
+ g.closePath();g.fillStyle=body;g.fill();g.stroke();
+ // toe-cap merah di ujung jari
+ g.beginPath();g.ellipse(toeDir*(len-6),-11,13,10,0,0,7);
+ g.fillStyle=accent;g.fill();g.lineWidth=6;g.stroke();
+ // garis samping + tali
+ g.beginPath();g.moveTo(-toeDir*14,-16);g.quadraticCurveTo(toeDir*4,-9,toeDir*(len-16),-13);
+ g.strokeStyle=accent;g.lineWidth=5;g.stroke();
+ g.strokeStyle=far?'#8a8274':'#b9b0a0';g.lineWidth=4;
+ for(let i=0;i<3;i++){const lx=-toeDir*6+toeDir*i*9;
+  g.beginPath();g.moveTo(lx,-24+i*2);g.lineTo(lx+toeDir*7,-17+i*2);g.stroke();}
+ g.restore();
+}
+
+function drawKid(t,fishInHand){
  const g=kidC.g;g.clearRect(0,0,512,640);g.lineCap=g.lineJoin='round';
  const[bjx,bjy]=boil(t);g.save();g.translate(bjx,bjy);
- const running=t>8.3,walking=t<5.15;
- const amp=walking?1-easeN((t-4.65)/.5):running?easeN((t-8.3)/.25):0;
- const phi=t<5.15?t*7.4:5.15*7.4+(t-8.3)*11.5;
- const stride=(running?58:40)*amp,lift=(running?52:30)*amp;
- const bob=-Math.abs(Math.sin(phi))*(running?11:7)*amp;
- const hipSway=Math.sin(phi)*7*amp,shoSway=-Math.sin(phi)*5*amp;
- const lean=(running?.07:.03)*amp+Math.sin(phi*2)*.012*amp;
- const hipY=472+bob,shoY=392+bob*.85;
+ const phi=phiAt(t),amp=ampAt(t),run=runAt(t),act=actWin(t);
+ const yaw=yawAt(t)+Math.sin(phi)*.05*amp;         // badan bergoyang mengikuti langkah
+ const headYaw=yawAt(Math.max(0,t-.07))+Math.sin(phi-.5)*.04*amp; // kepala tertinggal
+ const sinY=Math.sin(yaw),cosY=Math.cos(yaw);
+ const prof=Math.abs(sinY);                        // 1 = profil penuh
+ const front=Math.max(0,cosY),back=Math.max(0,-cosY);
+ const widthS=.6+.4*Math.abs(cosY);                // badan menyempit saat profil
+ // bobbing dua kali per siklus + anticipation squash sebelum berhenti
+ const bob=-Math.abs(Math.sin(phi))*(run?12:7.5)*amp;
+ const antic=win(t,4.55,4.8,5.05,5.45),surprise=win(t,7.8,7.97,8.3,8.75);
+ const turnSquash=win(t,8.18,8.45,8.7,8.95)*.05;
+ const squash=1-.07*antic+.09*surprise-turnSquash+Math.sin(phi*2)*.016*amp;
+ const hipY=470+bob,shoY=390+bob*.85;
+ const hipSway=Math.sin(phi)*6.5*amp*widthS,shoSway=-Math.sin(phi)*5*amp*widthS;
  const hipX=256+hipSway,shoX=256+shoSway;
- const e=exprAt(t),eEye=exprAt(t+.09); // mata memimpin, kepala/badan menyusul (bang-motion)
- const antic=win(t,4.55,4.8,5.05,5.45),surprise=win(t,7.8,7.95,8.35,8.8);
- const squash=1-.07*antic+.09*surprise+Math.sin(phi*2)*.018*amp;
- // kaki belakang dulu (kiri), lalu kanan — fase berlawanan
- const legs=[[-1,0],[1,Math.PI]].map(([side,ph])=>{
-  const hx=hipX+side*34,hy=hipY;
-  const fx=hx+Math.cos(phi+ph)*stride*.72+side*16;
-  const fy=616-Math.max(0,-Math.sin(phi+ph))*lift;
-  const[kx,ky,ex,ey]=ik(hx,hy,fx,fy,82,82,side*.55);
-  return{side,hx,hy,kx,ky,fx:ex,fy:ey,lift:616-ey};
- });
- legs.sort((a,b)=>a.lift-b.lift).forEach(L=>{
-  limb(g,L.hx,L.hy,L.kx,L.ky,L.fx,L.fy,21,16,'#26324a');
-  // sepatu: pitch mengikuti fase (tumit terangkat saat push-off, jari naik saat swing)
-  const pitch=clamp01(L.lift/38)*-.5+(L.fy>=615?.12:0);
-  g.save();g.translate(L.fx,L.fy);g.rotate(pitch*(L.side>0?1:-1)*.6);
-  g.beginPath();g.ellipse(L.side*13,-7,30,13,0,0,7);g.fillStyle='#f4f1ea';g.fill();g.lineWidth=9;g.strokeStyle='#1c1418';g.stroke();
-  g.beginPath();g.ellipse(L.side*13,-13,26,8,0,Math.PI,0);g.fillStyle='#d8342c';g.fill();g.restore();
- });
- // lengan jauh (kiri) di belakang badan, ayunan berlawanan kaki se-sisi
- const arms=[[-1,0],[1,Math.PI]].map(([side,ph])=>{
-  const sx=shoX+side*62,sy=shoY+8;
-  const swing=Math.sin(phi+ph+Math.PI)*.62*amp; // counter-swing
-  const hx=sx+side*(52+Math.cos(swing)*10)+Math.sin(swing)*46;
-  const hy=sy+118-Math.abs(Math.sin(swing))*26-(running?14*amp:0);
-  const[ex,ey,fx,fy]=ik(sx,sy,hx,hy,72,68,-side*.8);
-  return{side,sx,sy,ex,ey,hx:fx,hy:fy};
- });
- // akting tangan: pamer ikan (1.7-2.7), menunjuk kucing (5.5-7.4), kaget angkat tangan + meraih (7.9+)
- const showFish=win(t,1.65,1.9,2.45,2.75),pointCat=win(t,5.45,5.75,7.1,7.45),
-       handsUp=win(t,7.82,7.98,8.3,8.65),reach=win(t,8.35,8.7,9.6,10.1);
- const act=(A,tx,ty,k)=>{if(k<=0)return A;const[ex,ey,hx,hy]=ik(A.sx,A.sy,lerpN(A.hx,tx,k),lerpN(A.hy,ty,k),72,68,-A.side*.8);return{...A,ex,ey,hx,hy}};
- arms[1]=act(arms[1],arms[1].sx+128,arms[1].sy-58,showFish);
- arms[1]=act(arms[1],arms[1].sx+138,arms[1].sy+34,pointCat);
- arms[0]=act(arms[0],arms[0].sx-104,arms[0].sy-128,handsUp);
- arms[1]=act(arms[1],arms[1].sx+112,arms[1].sy-118,handsUp);
- arms[1]=act(arms[1],arms[1].sx+142,arms[1].sy+6,reach);
- const armDraw=A=>{limb(g,A.sx,A.sy,A.ex,A.ey,A.hx,A.hy,19,15,'#2f7fc1');
-  g.beginPath();g.arc(A.hx,A.hy,15,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=8;g.strokeStyle='#1c1418';g.stroke()};
- armDraw(arms[0]);
- // badan: kaos biru, miring halus mengikuti lean + sway bahu/pinggul
- g.save();g.translate(256,432+bob);g.rotate(lean);
- const bg=g.createLinearGradient(-80,-80,86,92);bg.addColorStop(0,'#57a8dd');bg.addColorStop(.55,'#2f7fc1');bg.addColorStop(1,'#1f5d8f');
- g.beginPath();g.ellipse(hipSway*.4,8,82,88,0,0,7);g.fillStyle=bg;g.fill();g.lineWidth=13;g.strokeStyle='#2b1d16';g.stroke();
- g.beginPath();g.ellipse(hipSway*.4,52,80,42,0,0,Math.PI);g.fillStyle='rgba(18,58,92,.45)';g.fill();
- g.beginPath();g.ellipse(hipSway*.4,-66,52,20,0,0,Math.PI);g.fillStyle='rgba(10,35,60,.35)';g.fill(); // AO leher
- g.beginPath();g.ellipse(hipSway*.4,8,80,86,0,-.9,.75);g.strokeStyle='rgba(255,166,88,.85)';g.lineWidth=7;g.stroke(); // rim senja
- g.strokeStyle='rgba(18,58,92,.5)';g.lineWidth=6;
- [-34,28].forEach(x=>{g.beginPath();g.moveTo(x,-6);g.quadraticCurveTo(x+8,34,x+2,66);g.stroke()}); // lipatan baju
- g.beginPath();g.arc(shoSway*.5,-38,34,0,Math.PI);g.strokeStyle='#1c5d8f';g.lineWidth=10;g.stroke();
+ const e=exprAt(t),eEye=exprAt(Math.min(10,t+.09));
+ const groundY=618,stride=(run?86:62)*amp,liftH=(run?54:32)*amp;
+ // ---- KAKI: kiri (side -1) & kanan (side +1), fase berlawanan persis ----
+ // Kaki jauh (tertutup badan saat profil) digambar dulu & lebih gelap.
+ const legs=[-1,1].map(side=>{
+  const gt=gait(phi/(2*Math.PI)+(side>0?.5:0));
+  const hipSep=side*30*widthS+side*4*prof;
+  const hx=hipX+hipSep,hy=hipY;
+  // langkah depan-belakang hanya terbaca saat profil/3-4; saat menghadap
+  // kamera langkah terbaca sebagai angkat + skala sepatu
+  const fx=hx+gt.gx*stride*(.25+.75*prof)*Math.sign(sinY||1)
+           +side*13*widthS;
+  const fy=groundY-gt.lift*liftH-(1-prof)*gt.lift*10;
+  const[kx,ky,ex,ey]=ik(hx,hy,fx,fy,84,84,(sinY>=0?1:-1)*(.35+.5*prof));
+  const depth=side*sinY;                            // >0 kaki dekat kamera
+  return{side,hx,hy,kx,ky,fx:ex,fy:ey,gt,depth,far:depth<-.15};
+ }).sort((a,b)=>a.depth-b.depth);
+ const drawLeg=L=>{
+  const pants=L.far?'#1a2438':'#2b3a56',cuff=L.far?'#131b2c':'#1f2c44';
+  limb(g,L.hx,L.hy,L.kx,L.ky,L.fx,L.fy,23,17,pants);
+  // lipatan lutut + manset celana + kaus kaki
+  g.beginPath();g.arc(L.kx,L.ky,11,0,7);g.fillStyle=pants;g.fill();
+  const ax=lerpN(L.kx,L.fx,.82),ay=lerpN(L.ky,L.fy,.82);
+  g.strokeStyle=cuff;g.lineWidth=19;g.beginPath();
+  g.moveTo(lerpN(L.kx,L.fx,.74),lerpN(L.ky,L.fy,.74));g.lineTo(ax,ay);g.stroke();
+  g.strokeStyle='#f2ead8';g.lineWidth=14;g.beginPath();
+  g.moveTo(ax,ay);g.lineTo(L.fx,L.fy-8);g.stroke();
+  drawShoe(g,L.fx,L.fy,L.gt.pitch*(0.4+0.6*prof),sinY,L.far,front);
+ };
+ // bayangan kontak di bawah telapak: pekat saat stance, memudar saat swing
+ legs.forEach(L=>{const a=.34*(1-L.gt.lift*.75)*amp+.1;
+  g.beginPath();g.ellipse(L.fx,groundY+7,34-L.gt.lift*10,8,0,0,7);
+  g.fillStyle=`rgba(46,28,40,${a})`;g.fill()});
+ legs.filter(l=>l.far).forEach(drawLeg);
+ // ---- TANGAN: FK ber-lag; kanan (side +1) memegang ikan (beban) --------
+ const shoSep=58*widthS+8*prof;
+ const mkArm=side=>{
+  const sx=shoX+side*shoSep,sy=shoY+10;
+  const load=side>0&&fishInHand?1:0;
+  let A=armFK(t,side,sx,sy,load);
+  // saat profil, tangan jauh bergeser ke belakang badan
+  if(side*sinY<0){A={...A,sx:A.sx-sinY*16,ex:A.ex-sinY*16,hx:A.hx-sinY*16}}
+  return{side,load,...A};
+ };
+ let armL=mkArm(-1),armR=mkArm(1);
+ // akting: target tangan diinterpolasi halus, siku dihitung ulang via IK
+ const actTo=(A,tx,ty,k)=>{
+  if(k<=0.001)return A;
+  const hx=lerpN(A.hx,tx,k),hy=lerpN(A.hy,ty,k);
+  const[ex,ey,fx,fy]=ik(A.sx,A.sy,hx,hy,74,70,-A.side*.85);
+  return{...A,ex,ey,hx:fx,hy:fy,wrist:lerpN(A.wrist,Math.atan2(hx-A.sx,hy-A.sy),k)};
+ };
+ armR=actTo(armR,armR.sx+118,armR.sy-96,act.show);          // pamer ikan
+ armR=actTo(armR,armR.sx+142,armR.sy+18,act.point);         // menuding kucing
+ armL=actTo(armL,armL.sx-102,armL.sy-132,act.up);           // kaget
+ armR=actTo(armR,armR.sx+104,armR.sy-128,act.up);
+ armR=actTo(armR,armR.sx+148,armR.sy-6,act.reach);          // meraih
+ armL=actTo(armL,armL.sx-64,armL.sy-58,act.reach*.7);
+ const drawArm=A=>{
+  const sleeve=A.side*sinY<-.15?'#1f5d8f':'#2f7fc1';
+  const skin=A.side*sinY<-.15?'#e8d9c4':'#fff6e8';
+  // lengan atas = lengan baju, lengan bawah = kulit (lebih manusiawi)
+  limb(g,A.sx,A.sy,A.ex,A.ey,A.ex,A.ey,24,24,sleeve);
+  limb(g,A.ex,A.ey,A.hx,A.hy,A.hx,A.hy,16,13,skin);
+  // manset lengan baju
+  g.beginPath();g.arc(A.ex,A.ey,14,0,7);g.fillStyle=sleeve;g.fill();
+  g.lineWidth=7;g.strokeStyle='#2b1d16';g.stroke();
+ };
+ // urutan gambar: tangan jauh -> kaki dekat -> badan -> tangan dekat+ikan
+ const arms=[armL,armR].sort((a,b)=>a.side*sinY-b.side*sinY);
+ const farArm=arms[0],nearArm=arms[1];
+ drawArm(farArm);
+ if(!(farArm.side>0&&fishInHand))drawHand(g,farArm.hx,farArm.hy,farArm.wrist,
+   act.up>.4?'open':'relax');
+ legs.filter(l=>!l.far).forEach(drawLeg);
+ // garis kecepatan melengkung mengikuti arah putaran/lari
+ const spd=win(t,8.2,8.5,9.7,10.05);
+ if(spd>.02){g.save();g.globalAlpha=.5*spd;g.strokeStyle='#fff3df';g.lineCap='round';
+  for(let i=0;i<7;i++){const y=300+i*44+Math.sin(t*17+i*2.3)*7;
+   const len=54+((i*37)%46),x=256-Math.sin(yaw)*150-((t*260+i*61)%90);
+   g.lineWidth=5-(i%3);g.beginPath();g.moveTo(x,y);
+   g.quadraticCurveTo(x+len*.5,y-7,x+len,y);g.stroke()}
+  g.restore()}
+ // ---- BADAN: lebar & detail mengikuti yaw (depan / profil / punggung) --
+ g.save();g.translate(256,430+bob);g.rotate(Math.sin(phi)*.02*amp+antic*.04);
+ g.scale(widthS,1);
+ const bg=g.createLinearGradient(-84,-84,88,94);
+ bg.addColorStop(0,'#5cabdf');bg.addColorStop(.55,'#2f7fc1');bg.addColorStop(1,'#1c588a');
+ g.beginPath();g.ellipse(hipSway*.4,8,84,90,0,0,7);
+ g.fillStyle=bg;g.fill();g.lineWidth=13;g.strokeStyle='#2b1d16';g.stroke();
+ g.save();g.beginPath();g.ellipse(hipSway*.4,8,82,88,0,0,7);g.clip();
+ g.beginPath();g.ellipse(hipSway*.4,56,82,44,0,0,Math.PI);
+ g.fillStyle='rgba(16,54,88,.45)';g.fill();                       // bayangan bawah
+ g.beginPath();g.ellipse(hipSway*.4,-68,54,22,0,0,Math.PI);
+ g.fillStyle='rgba(10,35,60,.35)';g.fill();                       // AO leher
+ // lipatan kain mengikuti sway
+ g.strokeStyle='rgba(16,54,88,.5)';g.lineWidth=6;
+ [-38,-6,30].forEach((x,i)=>{g.beginPath();g.moveTo(x,-14+i*4);
+  g.quadraticCurveTo(x+9+hipSway*.3,30,x+2,70);g.stroke()});
+ if(front>.25){ // detail depan: kerah, kancing, saku
+  g.globalAlpha=Math.min(1,front*1.6);
+  g.beginPath();g.arc(shoSway*.5,-44,36,0,Math.PI);
+  g.strokeStyle='#174a73';g.lineWidth=11;g.stroke();
+  g.beginPath();g.moveTo(0,-34);g.lineTo(0,66);
+  g.strokeStyle='rgba(16,54,88,.65)';g.lineWidth=6;g.stroke();
+  [-12,16,44].forEach(y=>{g.beginPath();g.arc(0,y,6,0,7);
+   g.fillStyle='#eaf4fc';g.fill();g.lineWidth=4;g.strokeStyle='#174a73';g.stroke()});
+  g.beginPath();g.roundRect(-58,-8,34,36,6);
+  g.fillStyle='rgba(23,74,115,.55)';g.fill();g.lineWidth=6;g.strokeStyle='#174a73';g.stroke();
+  g.globalAlpha=1;}
+ if(back>.25){ // detail punggung: jahitan yoke + garis tengah punggung
+  g.globalAlpha=Math.min(1,back*1.6);
+  g.beginPath();g.moveTo(-76,-38);g.quadraticCurveTo(0,-18,76,-38);
+  g.strokeStyle='rgba(16,54,88,.7)';g.lineWidth=7;g.stroke();
+  g.beginPath();g.moveTo(0,-28);g.quadraticCurveTo(4,20,0,72);
+  g.strokeStyle='rgba(16,54,88,.5)';g.lineWidth=6;g.stroke();
+  g.beginPath();g.arc(0,-58,30,0,Math.PI);
+  g.strokeStyle='#174a73';g.lineWidth=10;g.stroke();
+  g.globalAlpha=1;}
  g.restore();
- armDraw(arms[1]);
- // kepala mengikuti sway bahu, tilt berlawanan pinggul
- const hx=shoX,hy=238+bob*.8,tilt=-Math.sin(phi-.55)*.045*amp+antic*.05-surprise*.04; // kepala tertinggal dari badan
+ // rim light senja di tepi kanan badan
+ g.beginPath();g.ellipse(hipSway*.4,8,82,88,0,-.9,.75);
+ g.strokeStyle='rgba(255,166,88,.85)';g.lineWidth=7;g.stroke();
+ g.restore();
+ // leher
+ g.beginPath();g.roundRect(shoX-17,shoY-34,34,42,12);
+ g.fillStyle=back>.5?'#e8c39a':'#f7e3c8';g.fill();
+ g.lineWidth=8;g.strokeStyle='#2b1d16';g.stroke();
+ // ---- TANGAN DEKAT + IKAN DIPEGANG -------------------------------------
+ drawArm(nearArm);
+ let handInfo={x:armR.hx,y:armR.hy,ang:0};
+ if(fishInHand){
+  // sudut ikan: menjuntai dari genggaman, tertinggal dari ayunan tangan
+  // (pegas semu: dievaluasi dari ayunan waktu lampau + osilasi teredam)
+  const lagSwing=swingAt(t-.14,1,1);
+  let fishAng=-.42+lagSwing*.55+Math.sin(phi-1.3)*.1*amp;
+  fishAng=lerpN(fishAng,-1.15,act.show);        // diangkat pamer: ikan tegak
+  fishAng=lerpN(fishAng,-2.95,act.point);        // menuding: ikan menunjuk kucing
+  fishAng=lerpN(fishAng,-.9,act.up);            // kaget: ikan terangkat
+  const gx=armR.hx+6,gy=armR.hy+4;
+  // ikan digambar dulu, lalu jari melilit di atas pangkal ekornya
+  g.save();g.translate(gx,gy);
+  drawFishShape(g,fishAng,.82,t,true);
+  g.restore();
+  drawGrip(g,gx,gy,fishAng+.5,act.up*.5);
+  handInfo={x:gx,y:gy,ang:fishAng};
+ }else{
+  // tangan kanan bebas setelah ikan direbut: terbuka meraih
+  drawHand(g,armR.hx,armR.hy,armR.wrist,act.reach>.3?'open':'relax');
+  handInfo={x:armR.hx,y:armR.hy,ang:armR.wrist};
+ }
+ if(nearArm.side<0)drawHand(g,nearArm.hx,nearArm.hy,nearArm.wrist,
+   act.up>.4?'open':'relax');
+ // ---- KEPALA: wajah bergeser & menyempit mengikuti headYaw -------------
+ const hx=shoX+sinY*10,hy=236+bob*.8;
+ const tilt=-Math.sin(phi-.55)*.04*amp+antic*.05-surprise*.04;
  g.save();g.translate(hx,hy);g.rotate(tilt);g.scale(2-squash,squash);
- const hg=g.createRadialGradient(-52,-62,30,0,0,168);hg.addColorStop(0,'#fffaf0');hg.addColorStop(.65,'#fdf0dd');hg.addColorStop(1,'#eec9a4');
- g.beginPath();g.arc(0,0,148,0,7);g.fillStyle=hg;g.fill();g.lineWidth=14;g.strokeStyle='#2b1d16';g.stroke();
- g.beginPath();g.arc(0,0,143,-1.05,.8);g.strokeStyle='rgba(255,166,88,.9)';g.lineWidth=8;g.stroke(); // rim light senja
- // pipi blush
- if(e.blush>.02){g.fillStyle=`rgba(255,130,130,${.4*e.blush})`;
-  [-92,92].forEach(x=>{g.beginPath();g.ellipse(x,52,26,15,0,0,7);g.fill()})}
- // mata: almond + pupil mengikuti arah pandang + kelopak kedip
- [-52,52].forEach(x=>{
-  const eh=30*Math.max(.07,e.eye);
-  g.beginPath();g.ellipse(x,22,21,eh,0,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
-  if(e.eye>.18){g.save();g.beginPath();g.ellipse(x,22,20,eh-2,0,0,7);g.clip();
-   g.beginPath();g.arc(x+eEye.lookX*9,22+eEye.lookY*10,11,0,7);g.fillStyle='#1c1418';g.fill();
-   g.beginPath();g.arc(x+eEye.lookX*9+4,18+eEye.lookY*10,3.6,0,7);g.fillStyle='#fff';g.fill();g.restore()}
-  // alis: sudut & tinggi dari parameter ekspresi
-  g.beginPath();g.moveTo(x-26,-24+e.browY+(x<0?e.brow*13:-e.brow*13));
-  g.quadraticCurveTo(x,-34+e.browY,x+26,-24+e.browY+(x<0?-e.brow*13:e.brow*13));
-  g.lineWidth=11;g.strokeStyle='#1c1418';g.stroke();
- });
- // hidung kecil
- g.beginPath();g.arc(4,52,7,.2,2.4);g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
- // mulut morfik: senyum <-> datar <-> kaget O
- const mw=lerpN(30,17,e.open),mh=lerpN(6+e.smile*26,30,e.open),my=92+e.flat*4;
+ const headW=.68+.32*Math.abs(Math.cos(headYaw));
+ const hSin=Math.sin(headYaw),hFront=Math.max(0,Math.cos(headYaw)),
+       hBack=Math.max(0,-Math.cos(headYaw));
+ // telinga: posisi & ukuran mengikuti putaran kepala
+ [-1,1].forEach(side=>{
+  const ex=side*142*headW+hSin*22,vis=.35+.65*Math.abs(Math.cos(headYaw));
+  if(side*hSin<-.55)return;                      // telinga jauh tertutup saat profil
+  g.beginPath();g.ellipse(ex,26,17*vis,24,0,0,7);
+  g.fillStyle='#f7e3c8';g.fill();g.lineWidth=9;g.strokeStyle='#2b1d16';g.stroke();
+  g.beginPath();g.ellipse(ex,28,8*vis,13,0,0,7);g.fillStyle='#eec39e';g.fill();});
+ const hg=g.createRadialGradient(-52,-62,30,0,0,170);
+ hg.addColorStop(0,'#fffaf0');hg.addColorStop(.65,'#fdf0dd');hg.addColorStop(1,'#eec9a4');
+ g.beginPath();g.ellipse(0,0,148*headW,148,0,0,7);
+ g.fillStyle=hg;g.fill();g.lineWidth=14;g.strokeStyle='#2b1d16';g.stroke();
+ g.beginPath();g.ellipse(0,0,143*headW,143,0,-1.05,.8);
+ g.strokeStyle='rgba(255,166,88,.9)';g.lineWidth=8;g.stroke();
+ if(hBack>.3){ // belakang kepala: rambut menutupi, tanpa wajah
+  g.globalAlpha=Math.min(1,hBack*1.7);
+  g.beginPath();g.ellipse(0,-6,140*headW,140,0,Math.PI*.95,Math.PI*2.05);
+  g.quadraticCurveTo(60*headW,66,0,58);
+  g.quadraticCurveTo(-70*headW,70,-140*headW,-6);
+  g.closePath();
+  const rg=g.createLinearGradient(0,-150,0,80);
+  rg.addColorStop(0,'#4a3226');rg.addColorStop(1,'#2b1d16');
+  g.fillStyle=rg;g.fill();
+  g.strokeStyle='rgba(120,84,54,.7)';g.lineWidth=6;
+  [-70,-34,0,34,70].forEach(x=>{g.beginPath();
+   g.moveTo(x*headW,-128);g.quadraticCurveTo(x*headW*1.15,-40,x*headW*.8,44);g.stroke()});
+  g.globalAlpha=1;}
+ if(hFront>.12){ // wajah: fitur bergeser ke arah hadap, menyempit saat 3/4
+  g.globalAlpha=Math.min(1,hFront*2.2);
+  const fx=hSin*52,fs=.45+.55*hFront;            // pusat wajah & skala fitur
+  if(e.blush>.02){g.fillStyle=`rgba(255,130,130,${.4*e.blush})`;
+   [-92,92].forEach(x=>{g.beginPath();
+    g.ellipse(fx+x*fs,52,26*fs,15,0,0,7);g.fill()})}
+  [-52,52].forEach(x=>{
+   const ex=fx+x*fs,farEye=x*hSin<0;
+   if(farEye&&Math.abs(hSin)>.88)return;         // mata jauh hilang saat profil
+   const ew=(farEye?15:21)*(.6+.4*fs),eh=30*Math.max(.07,e.eye);
+   g.beginPath();g.ellipse(ex,22,ew,eh,0,0,7);
+   g.fillStyle='#fff';g.fill();g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
+   if(e.eye>.18){g.save();g.beginPath();g.ellipse(ex,22,ew-1,eh-2,0,0,7);g.clip();
+    g.beginPath();g.arc(ex+eEye.lookX*9*fs,22+eEye.lookY*10,11,0,7);
+    g.fillStyle='#1c1418';g.fill();
+    g.beginPath();g.arc(ex+eEye.lookX*9*fs+4,18+eEye.lookY*10,3.6,0,7);
+    g.fillStyle='#fff';g.fill();g.restore()}
+   g.beginPath();
+   g.moveTo(ex-26*fs,-24+e.browY+(x<0?e.brow*13:-e.brow*13));
+   g.quadraticCurveTo(ex,-34+e.browY,ex+26*fs,-24+e.browY+(x<0?-e.brow*13:e.brow*13));
+   g.lineWidth=11;g.strokeStyle='#1c1418';g.stroke();});
+  // hidung menonjol ke arah hadap
+  g.beginPath();g.arc(fx+4+hSin*16,52,7,.2,2.4);
+  g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
+  const mw=lerpN(30,17,e.open)*fs,mh=lerpN(6+e.smile*26,30,e.open),my=92+e.flat*4;
+  g.beginPath();
+  if(e.open>.45){g.ellipse(fx,my+8,mw,mh,0,0,7);
+   g.fillStyle='#7a2e2e';g.fill();g.lineWidth=9;g.strokeStyle='#1c1418';g.stroke();
+   g.beginPath();g.ellipse(fx,my+22,mw*.55,9,0,0,Math.PI);
+   g.fillStyle='#e88a8a';g.fill()}
+  else{g.moveTo(fx-mw*1.5,my-e.smile*8);
+   g.quadraticCurveTo(fx,my+mh-e.flat*16,fx+mw*1.5,my-e.smile*8+e.flat*7);
+   g.lineWidth=11;g.strokeStyle='#1c1418';g.stroke()}
+  if(e.sweat>.03){g.fillStyle=`rgba(120,190,255,${.9*e.sweat})`;
+   [[-128,-38],[132,-52],[118,8]].forEach(([x,y],i)=>{
+    const dy=((t*90+i*37)%46)-10;
+    g.beginPath();g.moveTo(fx+x*fs,y+dy-16);
+    g.quadraticCurveTo(fx+x*fs+11,y+dy+4,fx+x*fs,y+dy+13);
+    g.quadraticCurveTo(fx+x*fs-11,y+dy+4,fx+x*fs,y+dy-16);g.fill()})}
+  g.globalAlpha=1;}
+ // rambut samping di bawah topi (depan & profil)
+ if(hBack<=.7){g.fillStyle='#3a281e';
+  [-1,1].forEach(side=>{if(side*hSin<-.6)return;
+   g.beginPath();g.ellipse(side*128*headW+hSin*18,-34,20,42,side*.15,0,7);g.fill()});}
+ // ---- TOPI: brim & crown mengikuti yaw, secondary motion tertinggal ----
+ g.save();g.translate(0,-84);
+ g.rotate(Math.sin(phi-1.15)*.045*amp+surprise*.06);g.translate(0,84);
+ const brimW=182*(.72+.28*Math.abs(Math.cos(headYaw)));
+ const brimShift=hSin*26;
+ const tg=g.createLinearGradient(-120,-190,150,-60);
+ tg.addColorStop(0,'#f0523f');tg.addColorStop(.6,'#d8342c');tg.addColorStop(1,'#9e1f18');
+ // crown
  g.beginPath();
- if(e.open>.45){g.ellipse(0,my+8,mw,mh,0,0,7);g.fillStyle='#7a2e2e';g.fill();g.lineWidth=9;g.strokeStyle='#1c1418';g.stroke();
-  g.beginPath();g.ellipse(0,my+22,mw*.55,9,0,0,Math.PI);g.fillStyle='#e88a8a';g.fill()}
- else{g.moveTo(-mw*1.5,my-e.smile*8);g.quadraticCurveTo(0,my+mh-e.flat*16,mw*1.5,my-e.smile*8+e.flat*7);
-  g.lineWidth=11;g.strokeStyle='#1c1418';g.stroke()}
- // keringat saat kaget
- if(e.sweat>.03){g.fillStyle=`rgba(120,190,255,${.9*e.sweat})`;
-  [[-128,-38],[132,-52],[118,8]].forEach(([x,y],i)=>{
-   const dy=((t*90+i*37)%46)-10;
-   g.beginPath();g.moveTo(x,y+dy-16);g.quadraticCurveTo(x+11,y+dy+4,x,y+dy+13);
-   g.quadraticCurveTo(x-11,y+dy+4,x,y+dy-16);g.fill()})}
- // topi merah: secondary motion tertinggal dari kepala (pegas semu dari fase lampau)
- g.save();g.translate(0,-84);g.rotate(Math.sin(phi-1.15)*.05*amp+surprise*.06);g.translate(0,84);
- g.beginPath();g.moveTo(-182,-78);g.lineTo(-106,-92);g.lineTo(-82,-188);g.lineTo(82,-188);g.lineTo(106,-92);g.lineTo(182,-78);
- g.quadraticCurveTo(0,-38,-182,-78);g.closePath();
- const tg=g.createLinearGradient(-120,-190,150,-60);tg.addColorStop(0,'#f0523f');tg.addColorStop(.6,'#d8342c');tg.addColorStop(1,'#9e1f18');
- g.fillStyle=tg;g.fill();g.lineWidth=14;g.strokeStyle='#2b1d16';g.stroke();
- g.beginPath();g.moveTo(96,-92);g.lineTo(182,-78);g.quadraticCurveTo(120,-58,84,-66);g.closePath();g.fillStyle='rgba(255,166,88,.55)';g.fill();
- g.beginPath();g.moveTo(-82,-188);g.lineTo(82,-188);g.lineTo(88,-150);g.lineTo(-88,-150);g.closePath();g.fillStyle='#b82820';g.fill();
+ g.moveTo(-106*headW+brimShift*.4,-92);g.lineTo(-82*headW+brimShift*.4,-188);
+ g.lineTo(82*headW+brimShift*.4,-188);g.lineTo(106*headW+brimShift*.4,-92);
+ g.closePath();g.fillStyle=tg;g.fill();
+ g.lineWidth=14;g.strokeStyle='#2b1d16';g.stroke();
+ // pita topi + jahitan crown
+ g.beginPath();g.moveTo(-96*headW+brimShift*.4,-128);
+ g.lineTo(96*headW+brimShift*.4,-128);g.lineTo(101*headW+brimShift*.4,-104);
+ g.lineTo(-101*headW+brimShift*.4,-104);g.closePath();
+ g.fillStyle='#8f1d16';g.fill();
+ g.strokeStyle='rgba(120,20,14,.6)';g.lineWidth=5;
+ [-44,0,44].forEach(x=>{g.beginPath();
+  g.moveTo(x*headW+brimShift*.4,-186);g.lineTo(x*1.2*headW+brimShift*.4,-130);g.stroke()});
+ // brim elips: sisi depan memanjang ke arah hadap
+ g.beginPath();g.ellipse(brimShift,-80,brimW,30,0,0,7);
+ g.fillStyle=tg;g.fill();g.lineWidth=13;g.strokeStyle='#2b1d16';g.stroke();
+ g.beginPath();g.ellipse(brimShift,-84,brimW*.86,21,0,Math.PI,0);
+ g.fillStyle='rgba(255,166,88,.4)';g.fill();
+ if(hBack>.4){ // tali dagu terlihat dari belakang
+  g.globalAlpha=Math.min(1,hBack*1.8);
+  g.beginPath();g.moveTo(-70*headW,-66);g.quadraticCurveTo(0,-16,70*headW,-66);
+  g.strokeStyle='#7a4a26';g.lineWidth=8;g.stroke();g.globalAlpha=1;}
  g.restore();g.restore();grain(g);g.restore();
  kidC.t.needsUpdate=true;
- return{bob:Math.abs(bob)/11,amp};
+ return{bob:Math.abs(bob)/12,amp,hand:handInfo,yaw};
 }
+fishTex=tex(512,640,g=>{g.lineCap=g.lineJoin="round";g.translate(310,320);drawFishShape(g,.12,1,0,false)});
 function drawCat(t,mode){
  const g=catC.g;g.clearRect(0,0,512,640);g.lineCap=g.lineJoin='round';
  const[cbx,cby]=boil(t+.37);g.save();g.translate(cbx,cby);
@@ -269,8 +659,9 @@ function drawCat(t,mode){
   const hipY=bodyY+44;
   let fx,fy;
   if(jumping){fx=L.x+(L.front?-34:42);fy=hipY+86+(L.front?18:0)}
-  else{fx=L.x+Math.cos(phi+L.ph)*(running?34:24)*amp;
-   fy=616-Math.max(0,-Math.sin(phi+L.ph))*(running?30:19)*amp}
+  else{const gt=gait(phi/(2*Math.PI)+L.ph/(2*Math.PI));
+   fx=L.x-gt.gx*(running?36:25)*amp;      // stance: kaki mundur relatif badan (foot-lock)
+   fy=616-gt.lift*(running?32:20)*amp}    // swing: angkat kurva sinus halus
   const[kx,ky,ex,ey]=ik(L.x,hipY,fx,fy,72,76,L.front?.7:-.7);
   limb(g,L.x,hipY,kx,ky,ex,ey,20,15,L.far?'#d97c1e':'#f28f2c');
   g.beginPath();g.ellipse(ex-4,ey-4,17,10,0,0,7);g.fillStyle='#fff3e2';g.fill();g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
@@ -353,7 +744,7 @@ function render(t){
  ambient(t);
  const k=key(CAM,t);C.position.set(k[0],k[1],k[2]);C.lookAt(k[3],k[4],k[5]);C.fov=k[6];C.updateProjectionMatrix();
  const kz=t<5?-4+.8*t:t<8.3?0:-(t-8.3)*2.6;
- const kidState=drawKid(t);
+ const kidState=drawKid(t,t<7.85);
  const kSq=1-.06*win(t,4.55,4.8,5.05,5.45)+.07*win(t,7.8,7.95,8.35,8.8);
  kid.scale.set(2-kSq,kSq,1);kid.position.set(0,kSq,kz);
  let x,y=0,z,mode;
@@ -364,8 +755,13 @@ function render(t){
  drawCat(t,mode);
  const cSq=mode=='jump'?1.1:1-.12*win(t,7.22,7.45,7.55,7.75)+.05*win(t,8.05,8.18,8.4,8.7);
  oren.scale.set(2-cSq,cSq,1);oren.visible=t>=2.4;oren.position.set(x,.58*cSq+y,z);
- const g=ease(clamp((t-7.85)/.25));fish.position.set(lerp(-.72,x-.3,g),lerp(.58+Math.sin(t*7)*.03,.45+y,g),lerp(kz+.42,z+.05,g));
- fish.scale.setScalar(.68);fish.rotation.z=Math.sin(t*7+1)*.08*(1-g);
+ // ikan direbut: lepas dari genggaman Dito -> mulut kucing, melengkung
+ const g=ease(clamp((t-7.85)/.3));
+ const handW={x:(kidState.hand.x-256)/512*1.6,y:kSq+(320-kidState.hand.y)/640*2*kSq,z:kz+.18};
+ fish.visible=g>0;
+ fish.position.set(lerp(handW.x,x-.12,g),lerp(handW.y,.52+y,g)+Math.sin(g*Math.PI)*.22,lerp(handW.z,z+.12,g));
+ fish.scale.setScalar(lerp(1.85,1.55,g));
+ fish.rotation.z=lerp(kidState.hand.ang,-.55+Math.sin(t*9)*.12,g);
  // bayangan kontak: bergeser searah matahari senja, menyusut saat badan terangkat
  const ks=1-kidState.bob*.14;
  s1.position.set(.16,.02,kz+.05);s1.scale.set(1.25*ks,.8*ks,1);s1.material.opacity=.55-kidState.bob*.14;

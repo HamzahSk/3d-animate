@@ -1,0 +1,30 @@
+name: HyperFrames Render
+on:
+  workflow_dispatch:
+  push:
+    paths: ['films/ikan-goreng-dito/**', '.github/workflows/hyperframes-render.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: films/ikan-goreng-dito
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npx --yes hyperframes browser ensure
+      - run: npx --yes hyperframes lint
+      - run: npx --yes hyperframes render --output out/dito.mp4
+      - name: Frame inspeksi
+        run: |
+          for t in 1 4 6.5 7.9 9.5; do ffmpeg -y -ss $t -i out/dito.mp4 -frames:v 1 out/frame_$t.png; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ikan-goreng-dito
+          path: films/ikan-goreng-dito/out/

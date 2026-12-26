@@ -138,8 +138,13 @@ function limb(g,x1,y1,x2,y2,x3,y3,w1,w2,color){
 // Semua pose fungsi murni t (seekable, deterministik untuk HyperFrames).
 
 // --- parameter pose global sebagai fungsi murni t ------------------------
-// yaw: 0 = menghadap kamera, +PI/2 = profil kanan (ke kucing),
-//      PI = punggung (lari menjauh). Berputar kontinu, tidak pernah flip.
+// headingAt: arah hadap karakter di RUANG DUNIA panggung (0 = ke +z,
+// +PI/2 = ke +x kanan, PI = menjauh -z). Yaw TAMPAK di layar bukan ini,
+// melainkan heading - azimuth kamera (lihat drawKid): saat kamera
+// berotasi mengelilingi scene, bearing relatif berubah dan seluruh pose
+// (bidang ayun kaki, foreshortening langkah, arah telapak, urutan
+// kedalaman kiri/kanan) ikut berputar mengikuti dunia, bukan menempel
+// layar. Inilah perbaikan v7 atas kritik "kaki gak ngikut rotasi kamera".
 function yawAt(t){
  const K=[[0,.52],[4.5,.52],[5.65,1.34],[7.5,1.34],[7.95,.26],[8.18,.26],
           [8.92,Math.PI],[10,Math.PI]];
@@ -164,6 +169,18 @@ function ampAt(t){
  return 1;
 }
 const runAt=t=>t>8.55;
+// posisi dunia karakter sebagai fungsi murni t (untuk bearing & debu
+// yang tertinggal di ruang dunia, bukan mengikuti sprite)
+const kidZAt=t=>t<5?-4+.8*t:t<8.3?0:-(t-8.3)*2.6;
+function catPosAt(t){
+ if(t<5){const p=easeN((t-2.5)/2.5);return{x:lerpN(2.8,1.1,p),z:lerpN(-3.4,-1.8,p),y:0}}
+ if(t<7.5)return{x:1.1,z:-1.8,y:0};
+ if(t<8.1){const p=(t-7.5)/.6;return{x:lerpN(1.1,.65,p),z:lerpN(-1.8,.1,p),y:Math.sin(p*Math.PI*.75)*1.1}}
+ const p=clamp01((t-8.1)/1.9);
+ return{x:lerpN(.65,-.5,p),z:lerpN(.1,-9,p),y:Math.max(0,.78-(t-8.1)*3)+Math.abs(Math.sin(t*11))*.15};
+}
+// azimuth kamera mengelilingi titik dunia (x,z): 0 = kamera di +z
+function camAzAt(t,x,z){const k=key(CAM,t);return Math.atan2(k[0]-x,k[2]-z)}
 // jendela akting tangan (anticipation -> aksi -> settle), fungsi murni t
 const actWin=t=>({
  show:win(t,1.65,1.95,2.45,2.8),        // pamer ikan ke kamera
@@ -324,8 +341,8 @@ function drawHand(g,x,y,ang,mode){
 }
 // sepatu kiri/kanan: sol, toe-cap, tali; pitch heel-toe dari gait;
 // arah jari mengikuti hadap badan (profil = menyamping, depan = ke kamera)
-function drawShoe(g,x,y,pitch,toeDir,far,frontness){
- g.save();g.translate(x,y);g.rotate(pitch*toeDir);
+function drawShoe(g,x,y,pitch,toeDir,far,frontness,scale=1){
+ g.save();g.translate(x,y);g.scale(scale,scale);g.rotate(pitch*toeDir);
  const ink='#2b1d16',len=23+12*Math.abs(toeDir);
  const body=far?'#d8d2c6':'#f7f3ea',accent=far?'#a8231c':'#d8342c';
  // sol
@@ -348,12 +365,21 @@ function drawShoe(g,x,y,pitch,toeDir,far,frontness){
  g.restore();
 }
 
-function drawKid(t,fishInHand){
+function drawKid(t,fishInHand,camAz=0){
  const g=kidC.g;g.clearRect(0,0,512,640);g.lineCap=g.lineJoin='round';
  const[bjx,bjy]=boil(t);g.save();g.translate(bjx,bjy);
  const phi=phiAt(t),amp=ampAt(t),run=runAt(t),act=actWin(t);
- const yaw=yawAt(t)+Math.sin(phi)*.05*amp;         // badan bergoyang mengikuti langkah
- const headYaw=yawAt(Math.max(0,t-.07))+Math.sin(phi-.5)*.04*amp; // kepala tertinggal
+ // BEARING RELATIF: yaw tampak = heading dunia - azimuth kamera.
+ // Kamera berotasi -> yaw berubah kontinu -> kaki/badan/tangan terproyeksi
+ // ulang mengikuti sudut pandang (procedural-ik: target telapak di ruang
+ // dunia, solver 2-bone; threejs-animation: pose prosedural fungsi t).
+ const yaw=yawAt(t)-camAz+Math.sin(phi)*.05*amp;
+ // kepala menstabilkan pandangan: hanya menyerap 55% rotasi kamera,
+ // sisanya jadi putaran kepala relatif badan (gaze stabilization)
+ const headYaw=yawAt(Math.max(0,t-.07))-camAz*.55+Math.sin(phi-.5)*.04*amp;
+ // lean masuk ke rotasi kamera: badan miring mengikuti kecepatan azimuth
+ const azVel=(camAzAt(Math.min(10,t+.06),0,kidZAt(t))-camAzAt(Math.max(0,t-.06),0,kidZAt(t)))/.12;
+ const lean=Math.max(-.14,Math.min(.14,azVel*.16))*amp;
  const sinY=Math.sin(yaw),cosY=Math.cos(yaw);
  const prof=Math.abs(sinY);                        // 1 = profil penuh
  const front=Math.max(0,cosY),back=Math.max(0,-cosY);
@@ -365,23 +391,31 @@ function drawKid(t,fishInHand){
  const squash=1-.07*antic+.09*surprise-turnSquash+Math.sin(phi*2)*.016*amp;
  const hipY=470+bob,shoY=390+bob*.85;
  const hipSway=Math.sin(phi)*6.5*amp*widthS,shoSway=-Math.sin(phi)*5*amp*widthS;
- const hipX=256+hipSway,shoX=256+shoSway;
+ const hipX=256+hipSway-lean*26,shoX=256+shoSway+lean*34; // counter-rotation pinggul vs bahu + lean
  const e=exprAt(t),eEye=exprAt(Math.min(10,t+.09));
  const groundY=618,stride=(run?86:62)*amp,liftH=(run?54:32)*amp;
  // ---- KAKI: kiri (side -1) & kanan (side +1), fase berlawanan persis ----
  // Kaki jauh (tertutup badan saat profil) digambar dulu & lebih gelap.
  const legs=[-1,1].map(side=>{
   const gt=gait(phi/(2*Math.PI)+(side>0?.5:0));
-  const hipSep=side*30*widthS+side*4*prof;
+  const hipSep=side*(30*Math.abs(cosY)+7*prof);
   const hx=hipX+hipSep,hy=hipY;
-  // langkah depan-belakang hanya terbaca saat profil/3-4; saat menghadap
-  // kamera langkah terbaca sebagai angkat + skala sepatu
-  const fx=hx+gt.gx*stride*(.25+.75*prof)*Math.sign(sinY||1)
-           +side*13*widthS;
-  const fy=groundY-gt.lift*liftH-(1-prof)*gt.lift*10;
-  const[kx,ky,ex,ey]=ik(hx,hy,fx,fy,84,84,(sinY>=0?1:-1)*(.35+.5*prof));
-  const depth=side*sinY;                            // >0 kaki dekat kamera
-  return{side,hx,hy,kx,ky,fx:ex,fy:ey,gt,depth,far:depth<-.15};
+  // PROYEKSI GAIT KE BIDANG KAMERA (inti v7):
+  // - komponen menyamping langkah = stride * sin(yaw): penuh saat profil,
+  //   ter-foreshorten mulus ke nol saat menghadap/membelakangi kamera,
+  //   TANPA lompatan tanda (dulu pakai sign(sinY) -> kaki kaku di layar)
+  // - komponen kedalaman = stride * cos(yaw): kaki yang melangkah ke arah
+  //   penonton turun di layar + sepatu membesar (perspektif), kaki yang
+  //   tertinggal naik + mengecil; stance tetap terkunci di tanah dunia
+  //   karena gx bergerak linear mundur relatif badan (foot planting)
+  const fx=hx+gt.gx*stride*sinY+side*13*widthS*(1-.35*prof);
+  const fy=groundY-gt.lift*liftH*(.72+.28*prof)+gt.gx*17*cosY*amp-side*sinY*3;
+  // lutut menekuk ke arah hadap dunia: pole IK kontinu mengikuti sin(yaw),
+  // menghadap kamera lutut menunjuk penonton (pole menyamping -> 0)
+  const[kx,ky,ex,ey]=ik(hx,hy,fx,fy,84,84,sinY*(.3+.62*prof)*(.55+.45*gt.knee));
+  const depth=side*sinY+gt.gx*cosY*.65;             // >0 kaki dekat kamera
+  const shoeS=1+gt.gx*.17*cosY*amp;                 // skala perspektif telapak
+  return{side,hx,hy,kx,ky,fx:ex,fy:ey,gt,depth,far:depth<-.15,shoeS};
  }).sort((a,b)=>a.depth-b.depth);
  const drawLeg=L=>{
   const pants=L.far?'#1a2438':'#2b3a56',cuff=L.far?'#131b2c':'#1f2c44';
@@ -393,11 +427,14 @@ function drawKid(t,fishInHand){
   g.moveTo(lerpN(L.kx,L.fx,.74),lerpN(L.ky,L.fy,.74));g.lineTo(ax,ay);g.stroke();
   g.strokeStyle='#f2ead8';g.lineWidth=14;g.beginPath();
   g.moveTo(ax,ay);g.lineTo(L.fx,L.fy-8);g.stroke();
-  drawShoe(g,L.fx,L.fy,L.gt.pitch*(0.4+0.6*prof),sinY,L.far,front);
+  drawShoe(g,L.fx,L.fy,L.gt.pitch*(0.25+0.75*prof),sinY,L.far,front,L.shoeS*(L.far?.92:1));
  };
  // bayangan kontak di bawah telapak: pekat saat stance, memudar saat swing
  legs.forEach(L=>{const a=.34*(1-L.gt.lift*.75)*amp+.1;
-  g.beginPath();g.ellipse(L.fx,groundY+7,34-L.gt.lift*10,8,0,0,7);
+  // matahari senja tetap di dunia (-x,-z): offset bayangan di layar
+  // berputar mengikuti azimuth kamera, bukan diam menempel sprite
+  const shX=13*Math.cos(camAz+2.35),shY=4*Math.sin(camAz+2.35);
+  g.beginPath();g.ellipse(L.fx+shX,groundY+7+shY,(34-L.gt.lift*10)*L.shoeS,8,0,0,7);
   g.fillStyle=`rgba(46,28,40,${a})`;g.fill()});
  legs.filter(l=>l.far).forEach(drawLeg);
  // ---- TANGAN: FK ber-lag; kanan (side +1) memegang ikan (beban) --------
@@ -406,6 +443,10 @@ function drawKid(t,fishInHand){
   const sx=shoX+side*shoSep,sy=shoY+10;
   const load=side>0&&fishInHand?1:0;
   let A=armFK(t,side,sx,sy,load);
+  // ayunan tangan hidup di bidang sagital dunia: ter-foreshorten sin(yaw)
+  // saat kamera di depan, penuh saat profil (sama seperti kaki)
+  const proj=.42+.58*prof;
+  A={...A,ex:sx+(A.ex-sx)*proj,hx:sx+(A.hx-sx)*proj};
   // saat profil, tangan jauh bergeser ke belakang badan
   if(side*sinY<0){A={...A,sx:A.sx-sinY*16,ex:A.ex-sinY*16,hx:A.hx-sinY*16}}
   return{side,load,...A};
@@ -631,7 +672,7 @@ function drawKid(t,fishInHand){
  return{bob:Math.abs(bob)/12,amp,hand:handInfo,yaw};
 }
 fishTex=tex(512,640,g=>{g.lineCap=g.lineJoin="round";g.translate(310,320);drawFishShape(g,.12,1,0,false)});
-function drawCat(t,mode){
+function drawCat(t,mode,camAz=0){
  const g=catC.g;g.clearRect(0,0,512,640);g.lineCap=g.lineJoin='round';
  const[cbx,cby]=boil(t+.37);g.save();g.translate(cbx,cby);
  const running=mode=='run',jumping=mode=='jump',walking=mode=='walk';
@@ -640,6 +681,9 @@ function drawCat(t,mode){
  const bob=-Math.abs(Math.sin(phi*1.0))*(running?9:5)*amp;
  const crouch=win(t,7.22,7.45,7.55,7.75); // ancang-ancang sebelum lompat
  const bodyY=452+bob+(jumping?-16:0)+crouch*20,bodyX=268;
+ // bearing kamera: panjang badan & langkah ter-foreshorten cos(azimuth),
+ // kaki jauh/near bergeser vertikal mengikuti sisi yang menghadap kamera
+ const cosAz=Math.cos(camAz),lenS=.8+.2*cosAz;
  const e=exprAt(t);
  // ekor bersegmen melengkung, gelombang mengikuti langkah
  g.strokeStyle='#1c1418';g.lineWidth=34;g.beginPath();g.moveTo(bodyX+118,bodyY-6);
@@ -657,20 +701,23 @@ function drawCat(t,mode){
   {x:bodyX-64,ph:Math.PI,front:1,far:1},{x:bodyX+116,ph:Math.PI*1.5,front:0,far:0}];
  const drawLeg=L=>{
   const hipY=bodyY+44;
+  const lx=bodyX+(L.x-bodyX)*lenS;        // posisi pinggul terproyeksi bearing
   let fx,fy;
-  if(jumping){fx=L.x+(L.front?-34:42);fy=hipY+86+(L.front?18:0)}
+  if(jumping){fx=lx+(L.front?-34:42)*lenS;fy=hipY+86+(L.front?18:0)}
   else{const gt=gait(phi/(2*Math.PI)+L.ph/(2*Math.PI));
-   fx=L.x-gt.gx*(running?36:25)*amp;      // stance: kaki mundur relatif badan (foot-lock)
-   fy=616-gt.lift*(running?32:20)*amp}    // swing: angkat kurva sinus halus
-  const[kx,ky,ex,ey]=ik(L.x,hipY,fx,fy,72,76,L.front?.7:-.7);
-  limb(g,L.x,hipY,kx,ky,ex,ey,20,15,L.far?'#d97c1e':'#f28f2c');
+   // langkah di ruang dunia terproyeksi: menyamping *cos(azimuth),
+   // kedalaman jadi geser vertikal + skala paw (foot planting 4 kaki)
+   fx=lx-gt.gx*(running?36:25)*amp*cosAz;
+   fy=616-gt.lift*(running?32:20)*amp+(L.far?-1:1)*5*Math.sin(camAz)+gt.gx*6*Math.sin(camAz)*amp}
+  const[kx,ky,ex,ey]=ik(lx,hipY,fx,fy,72,76,(L.front?.7:-.7)*(.4+.6*cosAz));
+  limb(g,lx,hipY,kx,ky,ex,ey,20,15,L.far?'#d97c1e':'#f28f2c');
   g.beginPath();g.ellipse(ex-4,ey-4,17,10,0,0,7);g.fillStyle='#fff3e2';g.fill();g.lineWidth=7;g.strokeStyle='#1c1418';g.stroke();
  };
  legsDef.filter(l=>l.far).forEach(drawLeg);
  // badan lentur + belang tabby (clip)
  g.save();g.translate(bodyX,bodyY);g.rotate(Math.sin(phi)*.02*amp);
  const cg=g.createLinearGradient(-90,-74,110,74);cg.addColorStop(0,'#ffb35c');cg.addColorStop(.55,'#f28f2c');cg.addColorStop(1,'#cf6d12');
- g.beginPath();g.ellipse(0,0,132,74*(1-crouch*.16),0,0,7);g.fillStyle=cg;g.fill();g.lineWidth=13;g.strokeStyle='#2b1d16';g.stroke();
+ g.beginPath();g.ellipse(0,0,132*lenS,74*(1-crouch*.16),0,0,7);g.fillStyle=cg;g.fill();g.lineWidth=13;g.strokeStyle='#2b1d16';g.stroke();
  g.beginPath();g.ellipse(0,0,128,70,0,-1,.75);g.strokeStyle='rgba(255,190,110,.9)';g.lineWidth=7;g.stroke(); // rim senja
  g.beginPath();g.ellipse(0,0,128,70,0,0,7);g.clip();
  g.strokeStyle='#c96a14';g.lineWidth=13;
@@ -679,7 +726,7 @@ function drawCat(t,mode){
  g.restore();
  legsDef.filter(l=>!l.far).forEach(drawLeg);
  // kepala 3/4 menghadap kiri-depan
- const hx=bodyX-138,hy=bodyY-72+bob*.5,tilt=jumping?-.14:Math.sin(phi)*.03*amp;
+ const hx=bodyX-138*lenS,hy=bodyY-72+bob*.5,tilt=jumping?-.14:Math.sin(phi)*.03*amp;
  g.save();g.translate(hx,hy);g.rotate(tilt);
  // telinga + inner ear
  [[-62,-52,-.25],[52,-58,.3]].forEach(([x,y,r],ei)=>{r+=Math.sin(t*13+ei*2.4)*.05*(mode=='idle'?1:.3)-crouch*.18; // telinga berkedut, merunduk saat ancang
@@ -743,16 +790,15 @@ function ambient(t){U.value=t;
 function render(t){
  ambient(t);
  const k=key(CAM,t);C.position.set(k[0],k[1],k[2]);C.lookAt(k[3],k[4],k[5]);C.fov=k[6];C.updateProjectionMatrix();
- const kz=t<5?-4+.8*t:t<8.3?0:-(t-8.3)*2.6;
- const kidState=drawKid(t,t<7.85);
+ const kz=kidZAt(t);
+ const camAzKid=camAzAt(t,0,kz);
+ const kidState=drawKid(t,t<7.85,camAzKid);
  const kSq=1-.06*win(t,4.55,4.8,5.05,5.45)+.07*win(t,7.8,7.95,8.35,8.8);
  kid.scale.set(2-kSq,kSq,1);kid.position.set(0,kSq,kz);
- let x,y=0,z,mode;
- if(t<5){const p=ease(clamp((t-2.5)/2.5));x=lerp(2.8,1.1,p);z=lerp(-3.4,-1.8,p);mode='walk'}
- else if(t<7.5){x=1.1;z=-1.8;mode='idle'}
- else if(t<8.1){const p=(t-7.5)/.6;x=lerp(1.1,.65,p);z=lerp(-1.8,.1,p);y=Math.sin(p*Math.PI*.75)*1.1;mode='jump'}
- else{const p=clamp((t-8.1)/1.9);x=lerp(.65,-.5,p);z=lerp(.1,-9,p);y=Math.max(0,.78-(t-8.1)*3)+Math.abs(Math.sin(t*11))*.15;mode='run'}
- drawCat(t,mode);
+ const cp=catPosAt(t);let x=cp.x,y=cp.y,z=cp.z,mode;
+ if(t<5)mode='walk';else if(t<7.5)mode='idle';
+ else if(t<8.1)mode='jump';else mode='run';
+ drawCat(t,mode,camAzAt(t,x,z));
  const cSq=mode=='jump'?1.1:1-.12*win(t,7.22,7.45,7.55,7.75)+.05*win(t,8.05,8.18,8.4,8.7);
  oren.scale.set(2-cSq,cSq,1);oren.visible=t>=2.4;oren.position.set(x,.58*cSq+y,z);
  // ikan direbut: lepas dari genggaman Dito -> mulut kucing, melengkung
@@ -761,18 +807,23 @@ function render(t){
  fish.visible=g>0;
  fish.position.set(lerp(handW.x,x-.12,g),lerp(handW.y,.52+y,g)+Math.sin(g*Math.PI)*.22,lerp(handW.z,z+.12,g));
  fish.scale.setScalar(lerp(1.85,1.55,g));
- fish.rotation.z=lerp(kidState.hand.ang,-.55+Math.sin(t*9)*.12,g);
+ fish.rotation.z=lerp(kidState.hand.ang,-.55+Math.sin(t*9)*.12+Math.sin(t*5.3)*.07,g); // ayun pegas di mulut kucing
  // bayangan kontak: bergeser searah matahari senja, menyusut saat badan terangkat
  const ks=1-kidState.bob*.14;
- s1.position.set(.16,.02,kz+.05);s1.scale.set(1.25*ks,.8*ks,1);s1.material.opacity=.55-kidState.bob*.14;
+ // bayangan kontak di ruang dunia: matahari di (-26,9,-78) -> bayangan
+ // jatuh ke (+x,+z) tetap, kamera berotasi mengelilinginya secara alami
+ s1.position.set(.09,.02,kz+.2);s1.scale.set(1.25*ks,.8*ks,1);s1.material.opacity=.55-kidState.bob*.14;
  const cs=Math.max(.35,1-y*.42);
- s2.position.set(x+.14,.02,z+.04);s2.scale.set(1.1*cs,.7*cs,1);s2.material.opacity=.55*cs;s2.visible=oren.visible;
+ s2.position.set(x+.08,.02,z+.18);s2.scale.set(1.1*cs,.7*cs,1);s2.material.opacity=.55*cs;s2.visible=oren.visible;
  // debu kecil di titik langkah
  dust.forEach((o,i)=>{
-  const cyc=((t*(t>8.3?1.83:1.18)+i*.5)%1);
+  // debu lahir di titik pijakan RUANG DUNIA lalu tertinggal di sana
+  // (tidak mengikuti sprite): posisi spawn dari posisi karakter saat lahir
+  const freq=t>8.3?1.83:1.18,ph=t*freq+i*.5,cyc=ph%1,ts=(Math.floor(ph)-i*.5)/freq;
   const atKid=i<2,active=atKid?kidState.amp>.3:(mode=='walk'||mode=='run');
-  o.visible=active&&cyc<.55;
-  o.position.set((atKid?0:x)+(i%2?.22:-.22),.09+cyc*.16,(atKid?kz:z)+.08);
+  const sp=atKid?{x:0,z:kidZAt(Math.max(0,ts))}:catPosAt(Math.max(0,ts));
+  o.visible=active&&cyc<.55&&ts>=0;
+  o.position.set(sp.x+(i%2?.22:-.22),.09+cyc*.16,sp.z+.08);
   o.scale.setScalar(.55+cyc*1.5);o.material.opacity=active?.34*(1-cyc/.55):0;
   o.rotation.y=Math.atan2(C.position.x-o.position.x,C.position.z-o.position.z);
  });

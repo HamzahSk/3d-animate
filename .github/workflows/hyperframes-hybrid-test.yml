@@ -1,0 +1,59 @@
+name: HyperFrames Hybrid Test Render
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/hybrid-hyperframes-test]
+    paths:
+      - "hybrid-test/**"
+      - ".github/workflows/hyperframes-hybrid-test.yml"
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Generate synthetic audio
+        working-directory: hybrid-test
+        run: python3 scripts/make_audio.py
+
+      - name: Lint composition
+        working-directory: hybrid-test
+        run: npx --yes hyperframes@0.10.72 lint
+
+      - name: Render with HyperFrames
+        working-directory: hybrid-test
+        run: |
+          mkdir -p renders
+          time npx --yes hyperframes@0.10.72 render --fps 30 -o renders/hybrid-test.mp4
+
+      - name: Verify output
+        working-directory: hybrid-test
+        run: |
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate -show_entries format=duration,size -of default=noprint_wrappers=1 renders/hybrid-test.mp4
+          mkdir -p renders/qc
+          for t in 1 3.5 5.6 8 9.6; do ffmpeg -y -v error -ss $t -i renders/hybrid-test.mp4 -frames:v 1 renders/qc/qc_$t.png; done
+          ls -lh renders renders/qc
+
+      - name: Upload MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-test-video
+          path: hybrid-test/renders/hybrid-test.mp4
+          retention-days: 14
+
+      - name: Upload QC frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-test-qc-frames
+          path: hybrid-test/renders/qc/
+          retention-days: 14

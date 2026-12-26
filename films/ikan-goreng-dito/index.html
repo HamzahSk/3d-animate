@@ -144,7 +144,7 @@ function yawAt(t){
  const K=[[0,.52],[4.5,.52],[5.65,1.34],[7.5,1.34],[7.95,.26],[8.18,.26],
           [8.92,Math.PI],[10,Math.PI]];
  let i=0;while(i<K.length-2&&t>=K[i+1][0])i++;
- const a=K[i],b=K[i+1],p=easeN((t-a[0])/(b[0]-a[0]));
+ const a=K[i],b=K[i+1],p=clamp01((t-a[0])/(b[0]-a[0]));
  // ease in-out kubik: putaran mulai & berhenti pelan, tengah lebih cepat
  const q=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
  return lerpN(a[1],b[1],q);
@@ -326,7 +326,7 @@ function drawHand(g,x,y,ang,mode){
 // arah jari mengikuti hadap badan (profil = menyamping, depan = ke kamera)
 function drawShoe(g,x,y,pitch,toeDir,far,frontness){
  g.save();g.translate(x,y);g.rotate(pitch*toeDir);
- const ink='#2b1d16',len=30+16*Math.abs(toeDir);
+ const ink='#2b1d16',len=23+12*Math.abs(toeDir);
  const body=far?'#d8d2c6':'#f7f3ea',accent=far?'#a8231c':'#d8342c';
  // sol
  g.beginPath();g.ellipse(toeDir*10,-4,len,11,0,0,7);
@@ -419,7 +419,7 @@ function drawKid(t,fishInHand){
   return{...A,ex,ey,hx:fx,hy:fy,wrist:lerpN(A.wrist,Math.atan2(hx-A.sx,hy-A.sy),k)};
  };
  armR=actTo(armR,armR.sx+118,armR.sy-96,act.show);          // pamer ikan
- armR=actTo(armR,armR.sx+142,armR.sy+18,act.point);         // menuding kucing
+ armR=actTo(armR,armR.sx+116,armR.sy+14,act.point);         // menuding kucing
  armL=actTo(armL,armL.sx-102,armL.sy-132,act.up);           // kaget
  armR=actTo(armR,armR.sx+104,armR.sy-128,act.up);
  armR=actTo(armR,armR.sx+148,armR.sy-6,act.reach);          // meraih
@@ -508,7 +508,7 @@ function drawKid(t,fishInHand){
   const gx=armR.hx+6,gy=armR.hy+4;
   // ikan digambar dulu, lalu jari melilit di atas pangkal ekornya
   g.save();g.translate(gx,gy);
-  drawFishShape(g,fishAng,.82,t,true);
+  drawFishShape(g,fishAng,.66,t,true);
   g.restore();
   drawGrip(g,gx,gy,fishAng+.5,act.up*.5);
   handInfo={x:gx,y:gy,ang:fishAng};
@@ -528,7 +528,7 @@ function drawKid(t,fishInHand){
        hBack=Math.max(0,-Math.cos(headYaw));
  // telinga: posisi & ukuran mengikuti putaran kepala
  [-1,1].forEach(side=>{
-  const ex=side*142*headW+hSin*22,vis=.35+.65*Math.abs(Math.cos(headYaw));
+  const ex=side*126*headW+hSin*18,vis=.35+.65*Math.abs(Math.cos(headYaw));
   if(side*hSin<-.55)return;                      // telinga jauh tertutup saat profil
   g.beginPath();g.ellipse(ex,26,17*vis,24,0,0,7);
   g.fillStyle='#f7e3c8';g.fill();g.lineWidth=9;g.strokeStyle='#2b1d16';g.stroke();
@@ -542,8 +542,8 @@ function drawKid(t,fishInHand){
  if(hBack>.3){ // belakang kepala: rambut menutupi, tanpa wajah
   g.globalAlpha=Math.min(1,hBack*1.7);
   g.beginPath();g.ellipse(0,-6,140*headW,140,0,Math.PI*.95,Math.PI*2.05);
-  g.quadraticCurveTo(60*headW,66,0,58);
-  g.quadraticCurveTo(-70*headW,70,-140*headW,-6);
+  g.quadraticCurveTo(60*headW,104,0,96);
+  g.quadraticCurveTo(-70*headW,108,-140*headW,-6);
   g.closePath();
   const rg=g.createLinearGradient(0,-150,0,80);
   rg.addColorStop(0,'#4a3226');rg.addColorStop(1,'#2b1d16');
@@ -553,7 +553,7 @@ function drawKid(t,fishInHand){
    g.moveTo(x*headW,-128);g.quadraticCurveTo(x*headW*1.15,-40,x*headW*.8,44);g.stroke()});
   g.globalAlpha=1;}
  if(hFront>.12){ // wajah: fitur bergeser ke arah hadap, menyempit saat 3/4
-  g.globalAlpha=Math.min(1,hFront*2.2);
+  g.globalAlpha=Math.min(1,.4+hFront*1.7);
   const fx=hSin*52,fs=.45+.55*hFront;            // pusat wajah & skala fitur
   if(e.blush>.02){g.fillStyle=`rgba(255,130,130,${.4*e.blush})`;
    [-92,92].forEach(x=>{g.beginPath();

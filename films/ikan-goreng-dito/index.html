@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@900&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#000}#stage{position:relative;width:1080px;height:1920px;overflow:hidden}
+#cap{position:absolute;left:60px;right:60px;top:1310px;text-align:center;font:900 70px Montserrat,Arial,sans-serif;color:#fff;-webkit-text-stroke:12px #000;paint-order:stroke fill}</style></head>
+<body>
+<div id="stage" data-composition-id="dito" data-start="0" data-duration="10" data-width="1080" data-height="1920">
+<canvas id="c" width="1080" height="1920"></canvas><div id="cap"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+R.setSize(1080,1920,false);R.shadowMap.enabled=true;R.outputEncoding=THREE.sRGBEncoding;
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(60,1080/1920,.1,300);
+const col=h=>new THREE.Color(h).convertSRGBToLinear();
+const tex=(w,h,fn)=>{const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t};
+S.background=tex(8,512,g=>{const l=g.createLinearGradient(0,0,0,512);l.addColorStop(0,'#4a74c9');l.addColorStop(.42,'#ffd9a0');l.addColorStop(.55,'#ffb070');g.fillStyle=l;g.fillRect(0,0,8,512)});
+S.fog=new THREE.Fog(col('#f0b890'),20,110);
+S.add(new THREE.HemisphereLight(col('#7fa8ff'),col('#6a7a30'),.9));
+const sun=new THREE.DirectionalLight(col('#ffb070'),2);sun.position.set(-8,5,6);sun.castShadow=true;S.add(sun);
+const mat=h=>new THREE.MeshStandardMaterial({color:col(h),roughness:.9});
+function add(geo,m,x,y,z){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.receiveShadow=true;S.add(o);return o}
+add(new THREE.BoxGeometry(120,1,160),mat('#6f8f2e'),0,-.55,-50);
+add(new THREE.BoxGeometry(2.8,1,160),mat('#c98f57'),0,-.52,-50);
+// padi
+const rice=new THREE.InstancedMesh(new THREE.ConeGeometry(.09,.6,5),mat('#b9c43c'),5000),d=new THREE.Object3D();
+for(let i=0;i<5000;i++){d.position.set((rnd()<.5?-1:1)*(1.7+rnd()*9),.25,10-rnd()*55);d.rotation.z=(rnd()-.5)*.4;d.scale.setScalar(.6+rnd()*.8);d.updateMatrix();rice.setMatrixAt(i,d.matrix)}
+S.add(rice);
+// gunung dan kelapa
+[[-22,14,'#5b6f9e'],[10,20,'#4f6391'],[34,12,'#6b7aa8']].forEach(([x,h,c])=>add(new THREE.ConeGeometry(h*1.3,h,24),mat(c),x,h/2-1,-85));
+const trunk=mat('#7a5638'),leaf=mat('#2f6b3a');
+for(let i=0;i<14;i++){const x=(i%2?-1:1)*(6+rnd()*6),z=2-i*4,h=4+rnd()*2;
+ add(new THREE.CylinderGeometry(.1,.18,h,8),trunk,x,h/2,z);
+ for(let k=0;k<7;k++){const a=k*.9,l=add(new THREE.SphereGeometry(1,8,6),leaf,x+Math.cos(a)*.8,h,z+Math.sin(a)*.8);l.scale.set(.95,.08,.25);l.rotation.y=-a}}
+// karakter 2D
+function draw(fn){return tex(512,640,g=>{g.lineCap=g.lineJoin='round';g.strokeStyle='#1c1418';
+ const s=(fill,path,lw=14)=>{g.beginPath();path();g.lineWidth=lw;if(fill){g.fillStyle=fill;g.fill()}g.stroke()};fn(g,s)})}
+const dito=(mood,step)=>draw((g,s)=>{
+ s(0,()=>{g.moveTo(225,500);g.lineTo(215-step,615);g.lineTo(185-step,620);g.moveTo(287,500);g.lineTo(297+step,615);g.lineTo(327+step,620)},22);
+ s(0,()=>{g.moveTo(190,410);g.lineTo(115,470);g.moveTo(322,410);g.lineTo(405,440)},20);
+ s('#2f7fc1',()=>g.ellipse(256,440,80,85,0,0,7));
+ s('#fff',()=>g.arc(256,240,150,0,7));
+ s('#d8342c',()=>{g.moveTo(75,160);g.lineTo(150,145);g.lineTo(175,50);g.lineTo(337,50);g.lineTo(362,145);g.lineTo(437,160);g.quadraticCurveTo(256,200,75,160)});
+ [205,307].forEach(x=>{if(mood=='senang')s(0,()=>g.arc(x,265,22,Math.PI,0),12);else s('#1c1418',()=>g.arc(x,260,mood=='kaget'?24:13,0,7),6)});
+ s(0,()=>{if(mood=='kaget')g.arc(256,335,24,0,7);else if(mood=='curiga'){g.moveTo(225,335);g.lineTo(290,328)}else g.arc(256,305,45,.3,2.8)},12)});
+const cat=(mood,step)=>draw((g,s)=>{
+ s(0,()=>{g.moveTo(355,500);g.quadraticCurveTo(480,470,440,330)},38);
+ s(0,()=>{[200,235,285,320].forEach((x,i)=>{g.moveTo(x,540);g.lineTo(x+(i%2?step:-step),615)})},24);
+ s('#f28f2c',()=>g.ellipse(265,505,115,80,0,0,7));
+ s('#f28f2c',()=>{g.moveTo(90,330);g.lineTo(95,175);g.lineTo(185,250);g.lineTo(285,250);g.lineTo(375,175);g.lineTo(380,330);g.ellipse(235,360,145,115,0,0,3.15);g.closePath()});
+ [185,285].forEach(x=>{if(mood=='licik')s(0,()=>{g.moveTo(x-26,345);g.lineTo(x+26,358)},14);else s('#1c1418',()=>g.ellipse(x,350,14,mood=='polos'?30:20,0,0,7),6)});
+ s(0,()=>{g.moveTo(210,405);g.quadraticCurveTo(235,430,235,400);g.quadraticCurveTo(235,430,262,405)},10)});
+const fishTex=draw((g,s)=>{s('#c8791f',()=>{g.moveTo(360,320);g.lineTo(470,230);g.lineTo(470,410);g.closePath()});s('#e8a23a',()=>g.ellipse(230,320,160,90,0,0,7));s('#1c1418',()=>g.arc(135,300,14,0,7),6)});
+const D={jalanA:dito('senang',35),jalanB:dito('senang',-10),curiga:dito('curiga',10),kaget:dito('kaget',0),lariA:dito('kaget',60),lariB:dito('kaget',-30)};
+const K={licikA:cat('licik',25),licikB:cat('licik',-10),polos:cat('polos',0),lariA:cat('licik',60),lariB:cat('licik',-50)};
+function sprite(w,h,map){const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map,transparent:true,alphaTest:.4,fog:false}));S.add(o);return o}
+const kid=sprite(1.6,2,D.jalanA),oren=sprite(.95,1.19,K.licikA),fish=sprite(.7,.875,fishTex);
+const shade=()=>{const o=add(new THREE.CircleGeometry(.45,24),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.3}),0,.02,0);o.rotation.x=-Math.PI/2;return o};
+const s1=shade(),s2=shade();
+const clamp=p=>Math.min(1,Math.max(0,p)),lerp=(a,b,p)=>a+(b-a)*p,ease=p=>p*p*(3-2*p);
+function key(K_,t){let i=0;while(i<K_.length-2&&t>=K_[i+1][0])i++;const a=K_[i],b=K_[i+1],p=ease(clamp((t-a[0])/(b[0]-a[0])));return a.slice(1).map((v,j)=>lerp(v,b[j+1],p))}
+// [t, posX,posY,posZ, targetX,targetY,targetZ, fov]
+const CAM=[[0,.3,.8,1.2,0,1,-4,60],[2.5,.2,.9,3,0,1,-2,56],[3.5,-1.5,.7,4.4,.7,.8,-1.5,46],[5,-1.3,.8,4.8,.5,.9,-1,45],[5.6,-.4,1.4,5.4,.3,1,-.6,42],[7.4,-.2,1.3,4.6,.3,1,-.6,40],[8.3,0,1.6,5.5,0,1,-1,55],[10,0,4.5,7.5,0,.6,-5,65]];
+const WORDS=[[0,"Dito pulang"],[1.1,"bawa ikan"],[1.8,"goreng."],[2.7,"Dia nggak"],[3.6,"sendirian."],[5.1,"Dito berhenti."],[6.3,"Kucing berhenti."],[7.5,"Sekali lompat,"],[8.5,"ikannya"],[9.2,"hilang!"]];
+function render(t){
+ const k=key(CAM,t);C.position.set(k[0],k[1],k[2]);C.lookAt(k[3],k[4],k[5]);C.fov=k[6];C.updateProjectionMatrix();
+ const f=Math.floor(t*6)%2;
+ const kz=t<5?-4+.8*t:t<8.3?0:-(t-8.3)*2.6;
+ const bob=t<5||t>8.3?Math.abs(Math.sin(t*9))*.07:0;
+ kid.position.set(0,1+bob,kz);
+ kid.material.map=t<5?(f?D.jalanA:D.jalanB):t<7.8?D.curiga:t<8.3?D.kaget:(f?D.lariA:D.lariB);
+ let x,y=0,z,m;
+ if(t<5){const p=ease(clamp((t-2.5)/2.5));x=lerp(2.8,1.1,p);z=lerp(-3.4,-1.8,p);m=f?K.licikA:K.licikB}
+ else if(t<7.5){x=1.1;z=-1.8;m=K.polos}
+ else if(t<8.1){const p=(t-7.5)/.6;x=lerp(1.1,.65,p);z=lerp(-1.8,.1,p);y=Math.sin(p*Math.PI*.75)*1.1;m=K.lariA}
+ else{const p=clamp((t-8.1)/1.9);x=lerp(.65,-.5,p);z=lerp(.1,-9,p);y=Math.max(0,.78-(t-8.1)*3)+Math.abs(Math.sin(t*11))*.15;m=f?K.lariA:K.lariB}
+ oren.visible=t>=2.4;oren.position.set(x,.58+y,z);oren.material.map=m;
+ if(t<7.95)fish.position.set(.68,.72+bob+Math.sin(t*7)*.03,kz+.05);else fish.position.set(x-.25,.45+y,z+.05);
+ fish.scale.setScalar(.75);
+ s1.position.set(0,.02,kz);s2.position.set(x,.02,z);s2.visible=oren.visible;
+ [kid,oren,fish].forEach(o=>o.rotation.y=Math.atan2(C.position.x-o.position.x,C.position.z-o.position.z));
+ let w='';for(const [at,txt] of WORDS)if(t>=at)w=txt;document.getElementById('cap').textContent=w;
+ R.render(S,C);
+}
+const tl=gsap.timeline({paused:true,onUpdate:()=>render(tl.time())});tl.to({},{duration:10});
+window.__timelines=window.__timelines||{};window.__timelines.dito=tl;
+window.addEventListener('hf-seek',e=>render(e.detail.time));render(0);
+</script></body></html>

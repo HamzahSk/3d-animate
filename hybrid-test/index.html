@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=720, height=1280" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:720px;height:1280px;overflow:hidden;background:#16264d;font-family:'Segoe UI',system-ui,sans-serif}
+  #root{position:relative;width:720px;height:1280px;overflow:hidden}
+  #bg3d{position:absolute;inset:0;z-index:1}
+  .char{position:absolute;z-index:5;will-change:transform}
+  #boy{width:300px;height:430px;left:0;top:0;transform-origin:50% 100%}
+  #cat{width:170px;height:140px;left:0;top:0;transform-origin:50% 100%}
+  #shadowBoy,#shadowCat{position:absolute;z-index:4;background:radial-gradient(ellipse,rgba(0,0,0,.45),transparent 70%);border-radius:50%}
+  #speedlines{position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none}
+  #bang{position:absolute;z-index:7;font-size:120px;font-weight:900;color:#ffd23f;-webkit-text-stroke:4px #7a2d00;opacity:0}
+  #tok{position:absolute;z-index:7;font-size:64px;font-weight:900;color:#fff;-webkit-text-stroke:3px #20305e;opacity:0;letter-spacing:2px}
+  #title{position:absolute;z-index:8;left:0;right:0;top:150px;text-align:center;opacity:0}
+  #title .big{font-size:76px;font-weight:900;color:#fff;letter-spacing:3px;text-shadow:0 6px 0 #1d3a7a,0 10px 28px rgba(0,0,0,.6)}
+  #title .big span{color:#57b8ff}
+  #title .small{margin-top:10px;font-size:34px;font-weight:700;color:#ffe9b0;letter-spacing:6px}
+  #vignette{position:absolute;inset:0;z-index:9;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(5,10,30,.55) 100%)}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="720" data-height="1280" data-fps="30">
+  <canvas id="bg3d" width="720" height="1280"></canvas>
+  <div id="shadowBoy"></div><div id="shadowCat"></div>
+
+  <!-- Anak 2D: hoodie teal, ransel oranye -->
+  <svg id="boy" class="char" viewBox="0 0 300 430">
+    <g id="boyBody">
+      <rect x="38" y="150" width="72" height="120" rx="26" fill="#f07818"/>
+      <rect x="52" y="172" width="46" height="52" rx="14" fill="#ffb03a"/>
+      <g id="legL"><rect x="118" y="292" width="34" height="104" rx="15" fill="#27406e"/><rect x="112" y="388" width="52" height="22" rx="10" fill="#f4f6f8"/><rect x="112" y="388" width="52" height="9" rx="4" fill="#18b7a6"/></g>
+      <g id="legR"><rect x="162" y="292" width="34" height="104" rx="15" fill="#1d3259"/><rect x="156" y="388" width="52" height="22" rx="10" fill="#e8edf2"/><rect x="156" y="388" width="52" height="9" rx="4" fill="#f07818"/></g>
+      <path d="M96 150 Q150 128 206 150 L216 300 Q150 322 86 300 Z" fill="#14a99b"/>
+      <path d="M96 150 Q150 128 206 150 L210 196 Q150 214 92 196 Z" fill="#0e8a7e"/>
+      <rect x="126" y="246" width="56" height="40" rx="10" fill="#0e8a7e"/>
+      <g id="armL"><path d="M100 162 Q66 214 78 268" stroke="#0e8a7e" stroke-width="34" stroke-linecap="round" fill="none"/><circle cx="80" cy="276" r="17" fill="#f2b183"/></g>
+      <g id="armR"><path d="M204 162 Q238 214 226 268" stroke="#14a99b" stroke-width="34" stroke-linecap="round" fill="none"/><circle cx="224" cy="276" r="17" fill="#f2b183"/></g>
+      <circle cx="152" cy="92" r="66" fill="#f2b183"/>
+      <path d="M86 88 Q82 18 152 16 Q224 18 218 92 Q206 52 176 58 Q196 34 160 40 Q110 34 104 66 Q92 56 86 88Z" fill="#1c1c26"/>
+      <circle cx="96" cy="104" r="12" fill="#f2b183"/><circle cx="208" cy="104" r="12" fill="#f2b183"/>
+      <g id="eyesNormal"><ellipse cx="128" cy="100" rx="9" ry="13" fill="#1c1c26"/><ellipse cx="178" cy="100" rx="9" ry="13" fill="#1c1c26"/><circle cx="131" cy="95" r="3.5" fill="#fff"/><circle cx="181" cy="95" r="3.5" fill="#fff"/></g>
+      <g id="eyesShock" opacity="0"><circle cx="128" cy="100" r="15" fill="#fff"/><circle cx="178" cy="100" r="15" fill="#fff"/><circle cx="128" cy="102" r="6" fill="#1c1c26"/><circle cx="178" cy="102" r="6" fill="#1c1c26"/></g>
+      <ellipse cx="112" cy="126" rx="13" ry="8" fill="#f49b7a" opacity=".8"/><ellipse cx="194" cy="126" rx="13" ry="8" fill="#f49b7a" opacity=".8"/>
+      <path id="mouthSmile" d="M138 130 Q153 144 170 130" stroke="#8a4a2b" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <ellipse id="mouthShock" cx="153" cy="136" rx="11" ry="15" fill="#7a3520" opacity="0"/>
+    </g>
+  </svg>
+
+  <!-- Kucing tabby oranye 2D -->
+  <svg id="cat" class="char" viewBox="0 0 170 140">
+    <path id="catTail" d="M138 104 Q168 84 158 44" stroke="#f08c1e" stroke-width="17" stroke-linecap="round" fill="none"/>
+    <ellipse cx="84" cy="100" rx="56" ry="34" fill="#f59b2d"/>
+    <path d="M58 74 q6 14 0 26 M84 68 q6 16 0 30 M110 74 q6 14 0 26" stroke="#d9760f" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <g id="catLegs"><rect x="44" y="118" width="15" height="20" rx="7" fill="#f59b2d"/><rect x="106" y="118" width="15" height="20" rx="7" fill="#f59b2d"/></g>
+    <circle cx="40" cy="76" r="34" fill="#f59b2d"/>
+    <path d="M14 56 L10 24 L38 42 Z" fill="#f59b2d"/><path d="M52 44 L70 18 L76 50 Z" fill="#f59b2d"/>
+    <path d="M18 50 L16 34 L30 44 Z" fill="#ffb3a0"/><path d="M56 42 L66 28 L70 46 Z" fill="#ffb3a0"/>
+    <ellipse cx="30" cy="76" rx="6" ry="9" fill="#1c1c26"/><ellipse cx="54" cy="76" rx="6" ry="9" fill="#1c1c26"/>
+    <path d="M38 88 h8 l-4 6 z" fill="#e56b7a"/>
+    <ellipse id="catMouth" cx="42" cy="102" rx="7" ry="9" fill="#7a3520" opacity="0"/>
+  </svg>
+
+  <svg id="speedlines" viewBox="0 0 720 1280" preserveAspectRatio="none">
+    <g stroke="#ffffff" stroke-width="5" opacity=".75" stroke-linecap="round">
+      <path d="M360 560 L40 120"/><path d="M360 560 L190 60"/><path d="M360 560 L360 40"/><path d="M360 560 L540 60"/><path d="M360 560 L690 140"/>
+      <path d="M360 560 L30 420"/><path d="M360 560 L700 430"/><path d="M360 560 L60 900"/><path d="M360 560 L680 900"/>
+    </g>
+  </svg>
+  <div id="bang">!</div>
+  <div id="tok">TOK! TOK!</div>
+  <div id="title"><div class="big">KENTONGAN <span>BIRU</span></div><div class="small">TEST HYBRID 2.5D</div></div>
+  <div id="vignette"></div>
+  <audio id="sfx" src="assets/audio.wav" data-start="0" data-duration="10" data-track-index="9"></audio>
+</div>
+
+<script>
+// ---------- Background 3D (Three.js), frame = f(t) murni, seekable ----------
+const canvas=document.getElementById('bg3d');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setSize(720,1280,false);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x2a3a6e,14,34);
+const camera=new THREE.PerspectiveCamera(46,720/1280,0.1,100);
+
+// langit gradasi senja->malam
+const skyGeo=new THREE.PlaneGeometry(80,44);
+const skyMat=new THREE.ShaderMaterial({depthWrite:false,uniforms:{},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'varying vec2 vUv;void main(){vec3 top=vec3(0.07,0.13,0.35);vec3 mid=vec3(0.20,0.30,0.58);vec3 low=vec3(0.96,0.55,0.35);vec3 c=mix(low,mid,smoothstep(0.18,0.52,vUv.y));c=mix(c,top,smoothstep(0.52,0.95,vUv.y));gl_FragColor=vec4(c,1.0);}'});
+const sky=new THREE.Mesh(skyGeo,skyMat); sky.position.set(0,9,-24); scene.add(sky);
+
+// bintang + bulan sabit
+const starGeo=new THREE.BufferGeometry(); const sp=[];
+let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+for(let i=0;i<260;i++) sp.push((rnd()-0.5)*56, 5+rnd()*15, -22+rnd()*3);
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));
+scene.add(new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xffffff,size:0.09})));
+const moon=new THREE.Mesh(new THREE.CircleGeometry(0.85,32),new THREE.MeshBasicMaterial({color:0xf6ecd2}));
+moon.position.set(-6.4,11.4,-22); scene.add(moon);
+const moonCut=new THREE.Mesh(new THREE.CircleGeometry(0.78,32),new THREE.MeshBasicMaterial({color:0x1b2c5c}));
+moonCut.position.set(-6.05,11.62,-21.9); scene.add(moonCut);
+
+scene.add(new THREE.HemisphereLight(0x8fa8e8,0x3a2c22,0.75));
+const dusk=new THREE.DirectionalLight(0xffb37a,0.85); dusk.position.set(-7,6,4); dusk.castShadow=true;
+dusk.shadow.mapSize.set(1024,1024); scene.add(dusk);
+const lampLight=new THREE.PointLight(0xffb75e,1.9,13,1.6); lampLight.position.set(2.55,3.15,0.4); scene.add(lampLight);
+
+const M=(c,r)=>new THREE.MeshStandardMaterial({color:c,roughness:r===undefined?0.95:r,flatShading:true});
+function box(w,h,d,c,x,y,z,parent){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;(parent||scene).add(m);return m;}
+function cone(r,h,c,x,y,z,seg,parent){const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,seg||7),M(c));m.position.set(x,y,z);m.castShadow=true;(parent||scene).add(m);return m;}
+
+// tanah + jalan tanah
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(60,44),M(0x3d5a34));
+ground.rotation.x=-Math.PI/2; ground.position.z=-6; ground.receiveShadow=true; scene.add(ground);
+const path=new THREE.Mesh(new THREE.PlaneGeometry(3.4,30),M(0x9a7a52));
+path.rotation.x=-Math.PI/2; path.rotation.z=0.16; path.position.set(-0.6,0.02,2); path.receiveShadow=true; scene.add(path);
+for(let i=0;i<26;i++){const s=box(0.3+rnd()*0.4,0.07,0.3+rnd()*0.35,0x8a6c46,-1.9+rnd()*2.8,0.04,7-rnd()*17);s.rotation.y=rnd()*3;}
+
+// gunung + rumah kampung latar
+cone(6,5.5,0x35507e,-9,2.4,-18,6); cone(7.5,6.5,0x2c4470,7,2.8,-19,6);
+function house(x,z,s,wall){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+  box(2.4,1.7,2,wall,0,0.85,0,g); const roof=cone(2.1,1.25,0x8a4a30,0,2.3,0,4,g); roof.rotation.y=Math.PI/4; roof.scale.z=0.82;
+  const win=box(0.5,0.6,0.06,0xffc46b,-0.55,0.95,1.02,g); win.material=new THREE.MeshBasicMaterial({color:0xffc46b});
+  const win2=box(0.5,0.6,0.06,0xffc46b,0.55,0.95,1.02,g); win2.material=new THREE.MeshBasicMaterial({color:0xffb75e}); return g;}
+house(-5.6,-7.5,1.15,0xc9a87c); house(-3.4,-10.5,1.35,0xbfae94); house(6.4,-9,1.25,0xc4a180); house(-7.6,-3.4,0.95,0xd2b48c);
+
+// pohon low-poly
+function tree(x,z,s){const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(s);scene.add(g);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,1.7,6),M(0x6b4a2e));trunk.position.y=0.85;trunk.castShadow=true;g.add(trunk);
+  [[0,2.5,0,1.15],[0.65,2.05,0.2,0.8],[-0.6,2.1,-0.15,0.85]].forEach(p=>{
+    const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(p[3],0),M(0x3f7d3a));leaf.position.set(p[0],p[1],p[2]);leaf.castShadow=true;g.add(leaf);});}
+tree(-4.6,-2.6,1.25); tree(5.9,-3.6,1.1); tree(-6.8,-8.5,1.5); tree(4.9,2.8,0.8);
+
+// pagar bambu
+for(let i=0;i<7;i++){const p=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.95,6),M(0xb08c54));
+  p.position.set(-3.4+i*0.34,0.47,3.6-i*0.12);p.castShadow=true;scene.add(p);}
+const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,2.3,6),M(0xa37f49));
+rail.rotation.z=Math.PI/2;rail.rotation.y=0.34;rail.position.set(-2.4,0.72,3.25);scene.add(rail);
+
+// ---- POS RONDA (kanan) ----
+const pos=new THREE.Group(); pos.position.set(2.55,0,-0.6); scene.add(pos);
+box(3.3,0.32,3.0,0x9b8d7a,0,0.16,0,pos);                       // lantai semen
+[[-1.4,-1.25],[1.4,-1.25],[-1.4,1.25],[1.4,1.25]].forEach(p=>box(0.24,2.9,0.24,0x7a5230,p[0],1.75,p[1],pos));
+box(3.1,0.16,0.16,0x6b4626,0,3.05,1.25,pos); box(3.1,0.16,0.16,0x6b4626,0,3.05,-1.25,pos);
+const roof=cone(2.85,1.55,0xa8502e,0,3.95,0,4,pos); roof.rotation.y=Math.PI/4; roof.scale.set(1.12,1,1.0);
+for(let i=0;i<5;i++){const tile=box(3.5-i*0.62,0.09,3.15-i*0.55,i%2?0xb85c34:0x9c4a2a,0,3.32+i*0.3,0,pos);}
+box(2.9,0.85,0.14,0xc7a06a,0,0.95,-1.32,pos);                    // dinding belakang
+box(2.5,0.14,0.85,0xb08c54,0,0.78,0.55,pos);                     // bangku bambu
+box(0.7,0.14,0.5,0x3f7d5a,-0.6,0.92,0.55,pos);                   // bantal
+const sign=box(2.2,0.42,0.07,0x2e6b46,0,2.62,1.36,pos);          // papan POS RONDA
+// bendera segitiga
+for(let i=0;i<6;i++){const f=cone(0.16,0.34,i%2?0xe8e4da:0xd93a2e,-1.25+i*0.5,2.82,1.34,3,pos);f.rotation.x=Math.PI;}
+// lampu gantung hangat
+const lampCord=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.5,5),M(0x2c2c34));
+lampCord.position.set(0,3.0,0.9); pos.add(lampCord);
+const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(0.17,14,12),new THREE.MeshBasicMaterial({color:0xffd9a0}));
+lampBulb.position.set(0,2.68,0.9); pos.add(lampBulb);
+const lampCap=cone(0.3,0.24,0x3a3f4a,0,2.88,0.9,8,pos);
+// KENTONGAN tergantung (pivot ayun)
+const kentPivot=new THREE.Group(); kentPivot.position.set(-0.55,3.05,1.05); pos.add(kentPivot);
+const rope=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.62,5),M(0xc9b48a));
+rope.position.y=-0.31; kentPivot.add(rope);
+const kent=new THREE.Group(); kent.position.y=-1.02; kentPivot.add(kent);
+const kentBody=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.4,0.85,12),M(0x2563c9,0.7));
+kentBody.castShadow=true; kent.add(kentBody);
+const kentTop=new THREE.Mesh(new THREE.SphereGeometry(0.34,12,8),M(0x1d4fa3,0.7));
+kentTop.scale.y=0.45; kentTop.position.y=0.43; kent.add(kentTop);
+box(0.1,0.5,0.06,0x10233f,0,0,0.38,kent);                        // celah kentongan
+const kentRing=new THREE.Mesh(new THREE.TorusGeometry(0.37,0.045,8,18),M(0xf2b83a,0.5));
+kentRing.rotation.x=Math.PI/2; kentRing.position.y=0.3; kent.add(kentRing);
+
+// foreground rumput/batu (parallax shot 2)
+const fg=new THREE.Group(); scene.add(fg);
+for(let i=0;i<22;i++){const x=-6+rnd()*12, z=4.6+rnd()*2.4;
+  if(i%3===0){const r=new THREE.Mesh(new THREE.IcosahedronGeometry(0.16+rnd()*0.2,0),M(0x7d7466));r.position.set(x,0.12,z);fg.add(r);}
+  else cone(0.14,0.55+rnd()*0.5,0x2f6b34,x,0.3,z,5,fg);}
+
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>k*k*(3-2*k);
+function shotCam(t){
+  let p,l,roll=0;
+  if(t<2){const k=ease(t/2); p=[lerp(-1.6,-0.7,k),lerp(5.2,4.0,k),lerp(12.5,10.4,k)]; l=[0.9,1.7,-0.6];}
+  else if(t<5){const k=(t-2)/3; p=[lerp(-3.4,0.4,k),0.55+Math.sin(t*7)*0.05,5.6]; l=[lerp(-1.2,1.6,k),1.15,-0.4];}
+  else if(t<7){const k=ease((t-5)/2); p=[lerp(0.6,1.35,k),lerp(2.3,2.15,k),lerp(5.2,3.9,k)]; l=[2.0,2.05,0.45];}
+  else if(t<9){const k=ease((t-7)/2); p=[lerp(-1.7,-0.55,k),lerp(2.5,2.3,k),lerp(6.4,4.9,k)]; l=[2.0,2.0,0.45];}
+  else{const k=ease(t-9); p=[lerp(-0.4,0,k),lerp(2.6,2.9,k),lerp(7.6,8.6,k)]; l=[0.7,1.8,-0.4]; roll=lerp(0.20,0,k);}
+  camera.position.set(p[0],p[1],p[2]); camera.lookAt(l[0],l[1],l[2]); camera.rotation.z+=roll;
+}
+function draw(t){
+  shotCam(t);
+  const amp = t<5 ? 0.10 : (t<7 ? 0.42 : 0.42*Math.exp(-(t-7)*0.9)+0.06);
+  kentPivot.rotation.z=Math.sin(t*3.4)*amp;
+  kentPivot.rotation.x=Math.sin(t*2.6+1)*amp*0.5;
+  const flick = (t>=7&&t<9) ? (Math.sin(t*31)>0.55?0.55:1) : 1;
+  lampLight.intensity=1.9*flick*(1+Math.sin(t*9)*0.05);
+  lampBulb.material.color.setHex(flick<1?0xc98d4e:0xffd9a0);
+  fg.position.x = (t>=2&&t<5) ? -((t-2)*2.6)%3 : 0;
+  renderer.render(scene,camera);
+}
+draw(0);
+
+// ---------- Timeline GSAP (paused, di-seek runtime) ----------
+const tl=gsap.timeline({paused:true});
+const proxy={t:0};
+tl.to(proxy,{t:10,duration:10,ease:'none',onUpdate:()=>draw(proxy.t)},0);
+
+const boy='#boy',cat='#cat';
+// Shot 1 (0-2): karakter belum masuk
+tl.set(boy,{x:-420,y:640,scale:0.92},0).set(cat,{x:-300,y:930,scale:0.9},0)
+  .set('#shadowBoy',{x:-380,y:1052,width:190,height:36},0).set('#shadowCat',{x:-270,y:1052,width:120,height:26},0);
+// Shot 2 (2-5): low angle, jalan masuk dari kiri, kaki gerak + bobbing
+tl.set(boy,{x:-330,y:560,scale:1.28},2).set(cat,{x:-190,y:950,scale:1.15},2)
+  .to(boy,{x:120,duration:3,ease:'none'},2).to(cat,{x:330,duration:3,ease:'none'},2)
+  .to('#shadowBoy',{x:-290,width:230,height:42,duration:0},2).to('#shadowBoy',{x:160,duration:3,ease:'none'},2)
+  .to('#shadowCat',{x:-160,width:140,height:30,duration:0},2).to('#shadowCat',{x:360,duration:3,ease:'none'},2);
+for(let i=0;i<6;i++){const s=2+i*0.5;
+  tl.to('#legL',{rotation:i%2?22:-22,transformOrigin:'50% 6%',duration:0.25,ease:'sine.inOut'},s)
+    .to('#legR',{rotation:i%2?-22:22,transformOrigin:'50% 6%',duration:0.25,ease:'sine.inOut'},s)
+    .to('#armL',{rotation:i%2?-14:14,transformOrigin:'88% 8%',duration:0.25,ease:'sine.inOut'},s)
+    .to('#armR',{rotation:i%2?14:-14,transformOrigin:'12% 8%',duration:0.25,ease:'sine.inOut'},s)
+    .to('#boyBody',{y:i%2?0:-13,duration:0.25,ease:'sine.inOut'},s)
+    .to(cat,{y:i%2?950:936,rotation:i%2?0:-2,duration:0.25,ease:'sine.inOut'},s);}
+tl.to(['#legL','#legR','#armL','#armR'],{rotation:0,duration:0.12},4.92).to('#boyBody',{y:0,duration:0.12},4.92);
+// Shot 3 (5-7): CLOSE-UP kaget, speed lines, tanda seru, TOK!
+tl.set(boy,{x:60,y:300,scale:1.95},5).set(cat,{x:430,y:1010,scale:1.3,rotation:0},5)
+  .set('#shadowBoy',{x:150,y:1150,width:330,height:52},5).set('#shadowCat',{x:455,y:1140,width:160,height:34},5)
+  .set('#eyesNormal',{opacity:0},5).set('#eyesShock',{opacity:1},5)
+  .set('#mouthSmile',{opacity:0},5).set('#mouthShock',{opacity:1},5)
+  .fromTo('#speedlines',{opacity:0},{opacity:1,duration:0.12},5)
+  .to('#speedlines',{opacity:0.25,duration:0.5},5.6).to('#speedlines',{opacity:0,duration:0.3},6.5)
+  .fromTo('#bang',{x:470,y:210,scale:0,rotation:-18},{opacity:1,scale:1.25,rotation:8,duration:0.22,ease:'back.out(3)'},5.05)
+  .to('#bang',{scale:1,duration:0.18},5.3).to('#bang',{opacity:0,y:170,duration:0.3},6.55)
+  .fromTo('#tok',{x:330,y:150,scale:0.4,rotation:-6},{opacity:1,scale:1.1,rotation:3,duration:0.16,ease:'back.out(2.5)'},5.12)
+  .to('#tok',{opacity:0,duration:0.25},6.2)
+  .to(boy,{y:282,duration:0.14,ease:'power2.out'},5).to(boy,{y:300,duration:0.3,ease:'bounce.out'},5.16)
+  .to(cat,{rotation:-7,y:992,duration:0.16},5.05).to(cat,{rotation:0,y:1010,duration:0.35},5.4);
+// Shot 4 (7-9): over-the-shoulder, bahu/kepala besar kiri bawah, mendekat
+tl.set(boy,{x:-150,y:560,scale:1.85},7).set(cat,{x:300,y:1030,scale:1.05},7)
+  .set('#eyesNormal',{opacity:1},7).set('#eyesShock',{opacity:0},7)
+  .set('#mouthSmile',{opacity:1},7).set('#mouthShock',{opacity:0},7)
+  .set('#shadowBoy',{x:-60,y:1210,width:340,height:50},7).set('#shadowCat',{x:322,y:1152,width:130,height:28},7)
+  .to(boy,{x:-96,y:588,scale:1.98,duration:2,ease:'sine.inOut'},7)
+  .to(cat,{x:352,duration:2,ease:'sine.inOut'},7)
+  .to('#boyBody',{rotation:3,transformOrigin:'50% 30%',duration:0.8,ease:'sine.inOut'},7.3)
+  .to('#boyBody',{rotation:0,duration:0.8,ease:'sine.inOut'},8.2);
+// Shot 5 (9-10): dutch tilt -> lurus, judul, kucing meong
+tl.set(boy,{x:66,y:590,scale:1.12},9).set(cat,{x:372,y:980,scale:1.1},9)
+  .set('#shadowBoy',{x:110,y:1072,width:220,height:40},9).set('#shadowCat',{x:398,y:1112,width:140,height:30},9)
+  .fromTo('#title',{opacity:0,y:-46,scale:0.85},{opacity:1,y:0,scale:1,duration:0.45,ease:'back.out(1.8)'},9.12)
+  .to('#catMouth',{opacity:1,duration:0.08},9.35).to('#catMouth',{opacity:0,duration:0.12},9.78)
+  .to(cat,{y:962,duration:0.16,ease:'power2.out'},9.35).to(cat,{y:980,duration:0.3,ease:'bounce.out'},9.55)
+  .to('#armR',{rotation:-128,transformOrigin:'12% 8%',duration:0.3,ease:'back.out(2)'},9.2)
+  .to('#armR',{rotation:-104,duration:0.16,yoyo:true,repeat:2,ease:'sine.inOut'},9.52);
+
+window.__timelines=window.__timelines||{};
+window.__timelines['main']=tl;
+tl.seek(parseFloat(new URLSearchParams(location.search).get('t')||'0'));
+</script>
+</body>
+</html>

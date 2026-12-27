@@ -1,0 +1,59 @@
+name: Gelas Licin Render
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['films/gelas-licin/**', '.github/workflows/gelas-licin-render.yml']
+
+permissions:
+  contents: read
+
+env:
+  # Pin versi agar cache stabil; naikkan versi = cache baru otomatis.
+  HYPERFRAMES_VERSION: '0.10.74'
+  # TESTING: render 12 fps agar cepat & mudah diperbaiki.
+  # Final nanti kembalikan ke 30 — cukup ubah angka ini (animasi fungsi
+  # murni t, fps hanya sampling).
+  RENDER_FPS: '12'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: films/gelas-licin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Cache npm + browser Chrome HyperFrames: tidak download package
+      # ulang tiap run.
+      - name: Cache npm & HyperFrames browser
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/hyperframes
+          key: hyperframes-${{ env.HYPERFRAMES_VERSION }}-node22-${{ runner.os }}
+          restore-keys: |
+            hyperframes-${{ env.HYPERFRAMES_VERSION }}-node22-
+      - name: ffmpeg (skip apt bila sudah ada)
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: npx --yes hyperframes@$HYPERFRAMES_VERSION browser ensure
+      - run: npx --yes hyperframes@$HYPERFRAMES_VERSION lint
+      - run: npx --yes hyperframes@$HYPERFRAMES_VERSION render --fps $RENDER_FPS --output out/licin-raw.mp4
+      - name: Kompres video (target maks ~5 MB per 10 detik 1080p)
+        run: |
+          ffmpeg -y -i out/licin-raw.mp4 -c:v libx264 -preset slow -crf 23 -maxrate 3500k -bufsize 7000k -pix_fmt yuv420p -c:a aac -b:a 96k -movflags +faststart out/licin.mp4
+          rm out/licin-raw.mp4
+          ls -lh out/licin.mp4
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate -show_entries format=duration,size -of default=noprint_wrappers=1 out/licin.mp4
+      - name: Frame inspeksi (QA hybrid_animation_render_qa)
+        run: |
+          for t in 1.2 2.4 3.3 4.6 5.5 7.6 8.4 9.4; do ffmpeg -y -ss $t -i out/licin.mp4 -frames:v 1 out/frame_$t.png; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gelas-licin
+          path: films/gelas-licin/out/

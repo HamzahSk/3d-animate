@@ -1,0 +1,8 @@
+name: "hybrid_animation_render_qa"
+title: "Hybrid Animation Render QA"
+description: "Verify a hybrid 2D character in a 3D world animation against the user's movement corrections and render it cheaply in CI before claiming a fix."
+category: "Creation"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

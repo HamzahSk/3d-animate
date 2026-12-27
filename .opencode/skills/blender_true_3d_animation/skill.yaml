@@ -1,0 +1,8 @@
+name: "blender_true_3d_animation"
+title: "Blender True 3D Animation"
+description: "Produce a short animated episode as real Blender 3D with consistent style and lighting, rendered on a GPU route the user approves, when a reference video sets the bar."
+category: "Creation"
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active

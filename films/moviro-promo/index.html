@@ -437,7 +437,7 @@ const ripple = new THREE.Mesh(new THREE.TorusGeometry(.65, .035, 10, 44),
   new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
 ripple.rotation.x = Math.PI / 2; ripple.position.set(1.15, -1.88, .35);
 deskG.add(ripple);
-const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.55, 4.2, 1.9);
+const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.28, 4.2, 1.9);
 diveText.position.x = 0.1;
 specials.push(t => {
   const closing = t > 28.4;
@@ -450,7 +450,7 @@ specials.push(t => {
   notif.material.opacity *= 1 - seg(t, 3.9, 4.6);
   notif.position.y = -.55 + .07 * Math.sin(t * 2.4);
   const k = seg(t, 4.45, 5.15);
-  diveGlow.material.opacity = .35 * Math.sin(k * Math.PI);
+  diveGlow.material.opacity = .18 * Math.sin(k * Math.PI);
   diveGlow.scale.setScalar(1 + 2.2 * k);
   phone.userData.screen.material.opacity = 1 - .9 * seg(t, 4.7, 5.15) + .9 * seg(t, 28.8, 29.3);
   const rk = seg(t, 29.55, 30.0);

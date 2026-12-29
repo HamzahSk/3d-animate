@@ -437,7 +437,8 @@ const ripple = new THREE.Mesh(new THREE.TorusGeometry(.65, .035, 10, 44),
   new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
 ripple.rotation.x = Math.PI / 2; ripple.position.set(1.15, -1.88, .35);
 deskG.add(ripple);
-kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.55, 4.8, 1.7);
+const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.55, 4.2, 1.9);
+diveText.position.x = 0.1;
 specials.push(t => {
   const closing = t > 28.4;
   const s = closing ? .8 : Math.max(.2, 1 - .8 * seg(t, 2.6, 3.6));
@@ -544,14 +545,14 @@ badgeAt((g) => {
   g.bezierCurveTo(142, 66, 150, 84, 150, 96);
   g.bezierCurveTo(150, 84, 158, 66, 178, 66);
   g.bezierCurveTo(234, 66, 248, 158, 150, 232); g.fill();
-}, 1.25, 16.55);
+}, 1.0, 16.55);
 badgeAt((g) => {
   g.clearRect(0, 0, 300, 300);
   g.fillStyle = GOLD; g.beginPath(); g.arc(150, 150, 138, 0, 7); g.fill();
   g.fillStyle = '#3a2a05'; g.fillRect(132, 62, 36, 96);
   g.beginPath(); g.moveTo(92, 140); g.lineTo(208, 140); g.lineTo(150, 216); g.closePath(); g.fill();
   g.fillRect(84, 232, 132, 18);
-}, 1.7, 17.05);
+}, 1.42, 17.05);
 specials.push(t => {
   // Glass Sheet naik: panel detail masuk dari bawah-tengah (morph
   // poster jadi backdrop di atasnya), lalu keluar mengecil ke tombol
@@ -632,11 +633,11 @@ const featureCards = [];
 specials.push(t => {
   featureCards.forEach((pivot, i) => {
     const flipAt = 24.10 + i * 0.492;
-    const k = easeMain(seg(t, flipAt, flipAt + .5));
+    const k = easeMain(seg(t, flipAt, flipAt + .35));
     // kartu masuk dengan flip dari belakang, lalu kartu berikutnya
     // menggantikannya; kartu lama flip keluar. Hanya kartu aktif +
     // berikutnya yang terlihat (di dalam satu scene fitur).
-    const out = easeMain(seg(t, flipAt + 0.492, flipAt + 0.492 + .5));
+    const out = easeMain(seg(t, flipAt + 0.492, flipAt + 0.492 + .35));
     pivot.visible = t >= flipAt - .01 && t < flipAt + 1.05;
     pivot.rotation.y = lerp(-Math.PI / 2, 0, k) + out * Math.PI / 2;
     pivot.scale.setScalar(lerp(.8, 1, k) * (1 - .25 * out));
@@ -704,11 +705,11 @@ specials.push(t => {
    Transisi 0,5 dtk berpusat di batas scene; maks 2 scene aktif. */
 const WINDOWS = [
   [deskG, [[0, 5.17], [28.8, 30.01]]],
-  [berandaG, [[4.67, 10.09], [20.9, 23.9]]],   // latar mini player: sudah pernah muncul
+  [berandaG, [[4.67, 10.09], [20.9, 24.12]]],   // latar mini player: sudah pernah muncul
   [searchG, [[9.59, 15.52]]],
   [detailG, [[15.02, 18.45]]],
-  [playerG, [[18.0, 24.35]]],
-  [fiturG, [[23.9, 27.35]]],
+  [playerG, [[18.0, 24.12]]],
+  [fiturG, [[24.12, 27.35]]],
   [logoG, [[26.85, 29.12]]],
 ];
 function applyVisibility(t) {

@@ -1,0 +1,13 @@
+{
+  "name": "moviro-morph",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "stills": "node render.mjs --stills"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0",
+    "three": "^0.180.0"
+  }
+}

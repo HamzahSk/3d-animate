@@ -49,7 +49,7 @@ function cubicBezier(x1, y1, x2, y2) {
     return 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u;
   };
 }
-const easeMain = cubicBezier(0.62, 0, 0.22, 1);   // v11 transisi lebih panjang/lembut
+const easeMain = cubicBezier(0.62, 0, 0.22, 1);   // v13 satu easing family calm-kinetic soft
 const easeIn = cubicBezier(0.16, 1, 0.3, 1);      // masuk elemen
 const easeOutBack = x => { const c = 0.45; x = clamp01(x); const u = x - 1;
   return 1 + (c + 1) * u * u * u + c * u * u; }; // overshoot ~3%
@@ -161,156 +161,192 @@ function drawPoster(g, x, y, w, h, i, label) {
   for (let k = 0; k < 200; k++) g.fillRect(x + hash(k + i * 13) * w, y + hash(k + i * 29) * h, 2, 2);
   g.restore();
 }
-function panelBase(g, w, h) {
-  g.fillStyle = MINTBG; rr(g, 0, 0, w, h, 44); g.fill();
-  g.fillStyle = 'rgba(90,110,95,.045)';  // grain kertas halus
-  for (let k = 0; k < 1500; k++) g.fillRect(hash(k) * w, hash(k + 500) * h, 2, 2);
-  g.strokeStyle = 'rgba(14,124,102,.30)'; g.lineWidth = 5;
-  rr(g, 5, 5, w - 10, h - 10, 40); g.stroke();
+/* ===== v13 DESAIN BARU dari dasar (skill iart) =====
+   Motion language: calm-kinetic soft; satu easing family easeMain
+   (cubic-bezier .62,0,.22,1) + easeIn landing; timing beat 122 BPM
+   (unit .492 dtk, stagger setengah beat); transition family:
+   morph/zoom/flip menyatu; hierarchy hero teks+objek utama >
+   support chip/poster > texture fog/glow; restraint: yang tidak
+   membawa makna diam. Visual: Midnight Glass premium, kartu kaca
+   timbul bergradien, ikon garis membulat konsisten, tipografi
+   hierarki rapat. Bukan desain mint flat lama. */
+const D = { bg1:'#0d1b30', bg2:'#060d1a', card1:'rgba(255,255,255,.10)', card2:'rgba(255,255,255,.045)',
+  stroke:'rgba(167,243,208,.22)', ink:'#f4f8fb', sub:'#9fb4c6', acc1:'#2dd4bf', acc2:'#0e9f7a', gold:'#fbbf24' };
+const F = (wgt, s) => `${wgt} ${s}px system-ui, sans-serif`;
+function raised(g, x, y, w, h, r, top, bot, shadow = .45) {
+  g.save();
+  g.shadowColor = `rgba(0,0,0,${shadow})`; g.shadowBlur = 30; g.shadowOffsetY = 14;
+  const gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, top); gr.addColorStop(1, bot);
+  g.fillStyle = gr; rr(g, x, y, w, h, r); g.fill();
+  g.shadowColor = 'transparent';
+  g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = 2.5;
+  rr(g, x + 1.5, y + 1.5, w - 3, h - 3, r); g.stroke();
+  const hl = g.createLinearGradient(0, y, 0, y + h * .55);
+  hl.addColorStop(0, 'rgba(255,255,255,.20)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hl; rr(g, x + 3, y + 3, w - 6, h * .52, r); g.fill();
+  g.restore();
 }
-/* Header asli: pill besar (ikon+MoviRo, chip bahasa MUL, tombol cari
-   hijau) + deretan chip sumber, terpilih pill hijau bercentang. */
+const glass = (g,x,y,w,h,r=36) => raised(g,x,y,w,h,r,'rgba(52,78,110,.92)','rgba(18,32,52,.94)');
+const accBtn = (g,x,y,w,h,r=36) => raised(g,x,y,w,h,r,'#34d3b5','#0a7d63',.5);
+const darkBtn = (g,x,y,w,h,r=36) => raised(g,x,y,w,h,r,'rgba(56,72,92,.95)','rgba(22,34,50,.96)');
+function circBtn(g, cx, cy, r, accent=false) {
+  g.save();
+  g.shadowColor='rgba(0,0,0,.5)'; g.shadowBlur=24; g.shadowOffsetY=10;
+  const gr=g.createLinearGradient(0,cy-r,0,cy+r);
+  if (accent){ gr.addColorStop(0,'#3adbbd'); gr.addColorStop(1,'#0a7d63'); }
+  else { gr.addColorStop(0,'rgba(74,96,122,.95)'); gr.addColorStop(1,'rgba(24,38,56,.96)'); }
+  g.fillStyle=gr; g.beginPath(); g.arc(cx,cy,r,0,7); g.fill();
+  g.shadowColor='transparent';
+  g.strokeStyle='rgba(255,255,255,.35)'; g.lineWidth=2.5;
+  g.beginPath(); g.arc(cx,cy,r-1.5,0,7); g.stroke();
+  g.fillStyle='rgba(255,255,255,.16)';
+  g.beginPath(); g.ellipse(cx,cy-r*.45,r*.62,r*.34,0,0,7); g.fill();
+  g.restore();
+}
+function icon(g, name, cx, cy, s, color='#fff', lw) {
+  g.save(); g.strokeStyle=color; g.fillStyle=color;
+  g.lineWidth=lw||Math.max(5,s*.14); g.lineCap='round'; g.lineJoin='round';
+  const u=s/2;
+  if(name==='play'){g.beginPath();g.moveTo(cx-u*.55,cy-u*.8);g.lineTo(cx-u*.55,cy+u*.8);g.lineTo(cx+u*.85,cy);g.closePath();g.fill();}
+  else if(name==='pause'){rr(g,cx-u*.62,cy-u*.8,u*.42,s*.8,6);g.fill();rr(g,cx+u*.2,cy-u*.8,u*.42,s*.8,6);g.fill();}
+  else if(name==='search'){g.beginPath();g.arc(cx-u*.18,cy-u*.18,u*.62,0,7);g.stroke();g.beginPath();g.moveTo(cx+u*.3,cy+u*.3);g.lineTo(cx+u*.85,cy+u*.85);g.stroke();}
+  else if(name==='heart'){g.beginPath();g.moveTo(cx,cy+u*.85);g.bezierCurveTo(cx-u*1.25,cy, cx-u*.85,cy-u*.95, cx-u*.32,cy-u*.95);g.bezierCurveTo(cx-u*.05,cy-u*.95,cx,cy-u*.6,cx,cy-u*.42);g.bezierCurveTo(cx,cy-u*.6,cx+u*.05,cy-u*.95,cx+u*.32,cy-u*.95);g.bezierCurveTo(cx+u*.85,cy-u*.95,cx+u*1.25,cy,cx,cy+u*.85);g.stroke();}
+  else if(name==='download'){g.beginPath();g.moveTo(cx,cy-u*.9);g.lineTo(cx,cy+u*.35);g.moveTo(cx-u*.55,cy-u*.05);g.lineTo(cx,cy+u*.5);g.lineTo(cx+u*.55,cy-u*.05);g.stroke();g.beginPath();g.moveTo(cx-u*.85,cy+u*.9);g.lineTo(cx+u*.85,cy+u*.9);g.stroke();}
+  else if(name==='home'){g.beginPath();g.moveTo(cx-u*.9,cy-u*.05);g.lineTo(cx,cy-u*.9);g.lineTo(cx+u*.9,cy-u*.05);g.moveTo(cx-u*.62,cy-u*.28);g.lineTo(cx-u*.62,cy+u*.85);g.lineTo(cx+u*.62,cy+u*.85);g.lineTo(cx+u*.62,cy-u*.28);g.stroke();}
+  else if(name==='gear'){g.beginPath();g.arc(cx,cy,u*.38,0,7);g.stroke();for(let k=0;k<8;k++){const a=k*Math.PI/4;g.beginPath();g.moveTo(cx+Math.cos(a)*u*.62,cy+Math.sin(a)*u*.62);g.lineTo(cx+Math.cos(a)*u*.92,cy+Math.sin(a)*u*.92);g.stroke();}}
+  else if(name==='globe'){g.beginPath();g.arc(cx,cy,u*.85,0,7);g.stroke();g.beginPath();g.moveTo(cx-u*.85,cy);g.lineTo(cx+u*.85,cy);g.moveTo(cx,cy-u*.85);g.quadraticCurveTo(cx+u*.55,cy,cx,cy+u*.85);g.quadraticCurveTo(cx-u*.55,cy,cx,cy-u*.85);g.stroke();}
+  else if(name==='back'){g.beginPath();g.moveTo(cx+u*.45,cy-u*.8);g.lineTo(cx-u*.45,cy);g.lineTo(cx+u*.45,cy+u*.8);g.stroke();}
+  else if(name==='lock'){rr(g,cx-u*.62,cy-u*.05,u*1.24,u*.95,10);g.fill();g.beginPath();g.arc(cx,cy-u*.05,u*.42,Math.PI,0);g.stroke();}
+  else if(name==='list'){[-.55,0,.55].forEach(o=>{g.beginPath();g.moveTo(cx-u*.85,cy+u*o);g.lineTo(cx+u*.35,cy+u*o);g.stroke();});g.beginPath();g.moveTo(cx+u*.55,cy-u*.35);g.lineTo(cx+u*.55,cy+u*.35);g.lineTo(cx+u*.95,cy);g.closePath();g.fill();}
+  else if(name==='subtitle'){rr(g,cx-u*.95,cy-u*.62,u*1.9,u*1.24,12);g.stroke();g.beginPath();g.moveTo(cx-u*.6,cy+u*.15);g.lineTo(cx-u*.05,cy+u*.15);g.moveTo(cx+u*.2,cy+u*.15);g.lineTo(cx+u*.6,cy+u*.15);g.stroke();}
+  else if(name==='fullscreen'){[[ -1,-1],[1,-1],[1,1],[-1,1]].forEach(([sx,sy])=>{g.beginPath();g.moveTo(cx+sx*u*.9,cy+sy*u*.35);g.lineTo(cx+sx*u*.9,cy+sy*u*.9);g.lineTo(cx+sx*u*.35,cy+sy*u*.9);g.stroke();});}
+  else if(name==='resize'){g.beginPath();g.moveTo(cx-u*.85,cy);g.lineTo(cx+u*.85,cy);g.moveTo(cx-u*.45,cy-u*.45);g.lineTo(cx-u*.9,cy);g.lineTo(cx-u*.45,cy+u*.45);g.moveTo(cx+u*.45,cy-u*.45);g.lineTo(cx+u*.9,cy);g.lineTo(cx+u*.45,cy+u*.45);g.stroke();}
+  else if(name==='grid'){[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sy])=>{rr(g,cx+sx*u*.48-u*.4,cy+sy*u*.48-u*.4,u*.8,u*.8,8);g.stroke();});}
+  else if(name==='gauge'){g.beginPath();g.arc(cx,cy+u*.35,u*.85,Math.PI,0);g.stroke();g.beginPath();g.moveTo(cx,cy+u*.35);g.lineTo(cx+u*.5,cy-u*.35);g.stroke();g.beginPath();g.arc(cx,cy+u*.35,u*.14,0,7);g.fill();}
+  else if(name==='check'){g.beginPath();g.moveTo(cx-u*.8,cy);g.lineTo(cx-u*.2,cy+u*.65);g.lineTo(cx+u*.85,cy-u*.7);g.stroke();}
+  else if(name==='x'){g.beginPath();g.moveTo(cx-u*.6,cy-u*.6);g.lineTo(cx+u*.6,cy+u*.6);g.moveTo(cx+u*.6,cy-u*.6);g.lineTo(cx-u*.6,cy+u*.6);g.stroke();}
+  else if(name==='refresh'){g.beginPath();g.arc(cx,cy,u*.78,Math.PI*.35,Math.PI*1.85);g.stroke();g.beginPath();g.moveTo(cx+u*.78,cy-u*.55);g.lineTo(cx+u*.95,cy+u*.05);g.lineTo(cx+u*.35,cy-u*.02);g.closePath();g.fill();}
+  else if(name==='rotate'){g.save();g.translate(cx,cy);g.rotate(.65);rr(g,-u*.42,-u*.85,u*.84,u*1.7,10);g.stroke();g.restore();}
+  else if(name==='mini'){rr(g,cx-u*.95,cy-u*.68,u*1.9,u*1.36,10);g.stroke();rr(g,cx+u*.08,cy+u*.02,u*.72,u*.52,6);g.fill();}
+  else if(name==='skipb'||name==='skipf'){const s=name==='skipf'?1:-1;g.beginPath();g.moveTo(cx-s*u*.75,cy-u*.75);g.lineTo(cx-s*u*.75,cy+u*.75);g.lineTo(cx+s*u*.35,cy);g.closePath();g.fill();g.beginPath();g.moveTo(cx+s*u*.72,cy-u*.75);g.lineTo(cx+s*u*.72,cy+u*.75);g.stroke();}
+  g.restore();
+}
+function panelBase(g, w, h) {
+  const gr=g.createLinearGradient(0,0,w*.35,h);
+  gr.addColorStop(0,D.bg1); gr.addColorStop(.55,'#0a1526'); gr.addColorStop(1,D.bg2);
+  g.fillStyle=gr; rr(g,0,0,w,h,48); g.fill();
+  const glow=g.createRadialGradient(w*.18,h*.06,40,w*.18,h*.06,w*.95);
+  glow.addColorStop(0,'rgba(255,176,92,.20)'); glow.addColorStop(1,'rgba(255,176,92,0)');
+  g.fillStyle=glow; rr(g,0,0,w,h,48); g.fill();
+  const glow2=g.createRadialGradient(w*.92,h*.9,40,w*.92,h*.9,w*.9);
+  glow2.addColorStop(0,'rgba(45,212,191,.16)'); glow2.addColorStop(1,'rgba(45,212,191,0)');
+  g.fillStyle=glow2; rr(g,0,0,w,h,48); g.fill();
+  g.strokeStyle=D.stroke; g.lineWidth=3; rr(g,3,3,w-6,h-6,46); g.stroke();
+}
+function posterRaised(g,x,y,w,h,i,label){
+  g.save(); g.shadowColor='rgba(0,0,0,.55)'; g.shadowBlur=34; g.shadowOffsetY=16;
+  g.fillStyle='#0a1424'; rr(g,x,y,w,h,26); g.fill(); g.restore();
+  drawPoster(g,x,y,w,h,i,label);
+  g.strokeStyle='rgba(255,255,255,.30)'; g.lineWidth=2.5; rr(g,x+1.5,y+1.5,w-3,h-3,26); g.stroke();
+  const gl=g.createLinearGradient(x,y,x+w,y+h*.6);
+  gl.addColorStop(0,'rgba(255,255,255,.16)'); gl.addColorStop(.45,'rgba(255,255,255,0)');
+  g.fillStyle=gl; rr(g,x,y,w,h*.55,26); g.fill();
+}
 function header(g, w, withSources = true) {
-  g.textAlign = 'left';
-  g.fillStyle = 'rgba(255,255,255,.72)'; rr(g, 28, 26, w - 56, withSources ? 196 : 118, 44); g.fill();
-  g.strokeStyle = 'rgba(20,60,45,.10)'; g.lineWidth = 3; rr(g, 28, 26, w - 56, withSources ? 196 : 118, 44); g.stroke();
-  g.drawImage(iconImg, 52, 44, 82, 82);
-  g.fillStyle = INK; g.font = '800 46px system-ui, sans-serif';
-  g.fillText('MoviRo', 156, 100);
-  g.fillStyle = CHIP; rr(g, w - 330, 42, 168, 86, 26); g.fill();
-  g.strokeStyle = INK; g.lineWidth = 5;
-  g.beginPath(); g.arc(w - 282, 85, 21, 0, 7); g.stroke();
-  g.beginPath(); g.moveTo(w - 303, 85); g.lineTo(w - 261, 85);
-  g.moveTo(w - 282, 64); g.quadraticCurveTo(w - 264, 85, w - 282, 106);
-  g.quadraticCurveTo(w - 300, 85, w - 282, 64); g.stroke();
-  g.fillStyle = INK; g.font = '700 38px system-ui, sans-serif';
-  g.fillText('MUL', w - 248, 99);
-  g.fillStyle = GREEN; rr(g, w - 142, 40, 92, 92, 28); g.fill();
-  g.strokeStyle = '#fff'; g.lineWidth = 10;
-  g.beginPath(); g.arc(w - 104, 80, 20, 0, 7); g.stroke();
-  g.beginPath(); g.moveTo(w - 89, 96); g.lineTo(w - 68, 117); g.stroke();
+  glass(g,28,26,w-56,withSources?204:124,48);
+  g.drawImage(iconImg,52,44,84,84);
+  g.textAlign='left'; g.fillStyle=D.ink; g.font=F(800,48);
+  g.fillText('MoviRo',158,102);
+  darkBtn(g,w-336,42,172,88,30);
+  icon(g,'globe',w-288,86,46,'#c7f5e8',6);
+  g.fillStyle=D.ink; g.font=F(700,38); g.fillText('MUL',w-252,100);
+  accBtn(g,w-144,40,96,96,32);
+  icon(g,'search',w-96,88,52,'#ffffff',9);
   if (withSources) {
-    const sources = [['Sumber A', 0], ['Sumber B', 0], ['Sumber C', 1], ['Sumber D', 0]];
-    let cx = 52;
-    sources.forEach(([name, sel]) => {
-      g.font = '600 36px system-ui, sans-serif';
-      const tw = g.measureText(name).width + (sel ? 96 : 36);
-      if (sel) { g.fillStyle = GREEN; rr(g, cx - 14, 146, tw, 62, 31); g.fill(); }
-      g.fillStyle = sel ? '#fff' : SUB;
-      g.fillText((sel ? '✓ ' : '') + name, cx + (sel ? 14 : 0), 189);
-      cx += tw + 26;
+    let cx=48;
+    [['Sumber A',0],['Sumber B',0],['Sumber C',1],['Sumber D',0]].forEach(([name,sel])=>{
+      g.font=F(700,36);
+      const tw=g.measureText(name).width+(sel?104:52);
+      if(sel) accBtn(g,cx,150,tw,64,32); else darkBtn(g,cx,150,tw,64,32);
+      if(sel) icon(g,'check',cx+36,182,34,'#fff',7);
+      g.fillStyle=sel?'#fff':D.sub; g.fillText(name,cx+(sel?62:26),195);
+      cx+=tw+18;
     });
   }
 }
-/* Bottom nav pill melayang asli: Beranda aktif hijau, Favorit,
-   Unduhan, Pengaturan. Digambar sebagai tekstur plane terpisah. */
 function drawBottomNav(g, w, h) {
-  g.clearRect(0, 0, w, h);
-  g.shadowColor = 'rgba(20,60,45,.22)'; g.shadowBlur = 26; g.shadowOffsetY = 8;
-  g.fillStyle = 'rgba(255,255,255,.94)'; rr(g, 16, 14, w - 32, h - 28, 64); g.fill();
-  g.shadowColor = 'transparent';
-  const items = [['Beranda', 1], ['Favorit', 0], ['Unduhan', 0], ['Pengaturan', 0]];
-  items.forEach(([label, active], i) => {
-    const cx = w * (i + .5) / 4;
-    if (active) { g.fillStyle = GREEN; rr(g, cx - 92, 30, 184, 76, 38); g.fill(); }
-    g.fillStyle = active ? '#fff' : '#3c4a44';
-    g.strokeStyle = g.fillStyle; g.lineWidth = 7; g.lineJoin = 'round';
-    const iy = 68;
-    if (i === 0) { g.beginPath(); g.moveTo(cx - 26, iy + 4); g.lineTo(cx, iy - 24); g.lineTo(cx + 26, iy + 4);
-      g.lineTo(cx + 18, iy + 4); g.lineTo(cx + 18, iy + 26); g.lineTo(cx - 18, iy + 26); g.lineTo(cx - 18, iy + 4); g.closePath(); g.fill(); }
-    if (i === 1) { g.beginPath(); g.moveTo(cx, iy + 30); g.bezierCurveTo(cx - 44, iy - 2, cx - 30, iy - 34, cx - 12, iy - 34);
-      g.bezierCurveTo(cx - 3, iy - 34, cx, iy - 26, cx, iy - 20); g.bezierCurveTo(cx, iy - 26, cx + 3, iy - 34, cx + 12, iy - 34);
-      g.bezierCurveTo(cx + 30, iy - 34, cx + 44, iy - 2, cx, iy + 30); g.stroke(); }
-    if (i === 2) { g.beginPath(); g.moveTo(cx, iy - 28); g.lineTo(cx, iy + 12); g.moveTo(cx - 18, iy - 6);
-      g.lineTo(cx, iy + 14); g.lineTo(cx + 18, iy - 6); g.moveTo(cx - 28, iy + 28); g.lineTo(cx + 28, iy + 28); g.stroke(); }
-    if (i === 3) { g.beginPath(); g.arc(cx, iy, 17, 0, 7); g.stroke();
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4;
-        g.beginPath(); g.moveTo(cx + Math.cos(a) * 24, iy + Math.sin(a) * 24);
-        g.lineTo(cx + Math.cos(a) * 34, iy + Math.sin(a) * 34); g.stroke(); } }
-    g.fillStyle = active ? GREEN_D : SUB; g.textAlign = 'center';
-    g.font = `${active ? 700 : 600} 34px system-ui, sans-serif`;
-    g.fillText(label, cx, 152);
+  g.clearRect(0,0,w,h);
+  glass(g,14,12,w-28,h-24,66);
+  [['Beranda','home',1],['Favorit','heart',0],['Unduhan','download',0],['Pengaturan','gear',0]]
+  .forEach(([label,ic,active],i)=>{
+    const cx=w*(i+.5)/4;
+    if(active) accBtn(g,cx-96,28,192,80,40);
+    icon(g,ic,cx,68,54,active?'#fff':'#b9cbdc',7);
+    g.fillStyle=active?'#7df0d4':D.sub; g.textAlign='center'; g.font=F(active?800:600,34);
+    g.fillText(label,cx,156);
   });
 }
-
-/* Beranda TALL portrait layout asli untuk scrolling inersia */
 const berandaTex = canvasTex(900, 2400, (g, w, h) => {
-  g.fillStyle = MINTBG; g.fillRect(0, 0, w, h);
-  header(g, w);
-  // hero card PILIHAN UTAMA
-  drawPoster(g, 44, 252, 760, 560, 1);
-  const hg = g.createLinearGradient(0, 560, 0, 812);
-  hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(1, 'rgba(0,0,0,.62)');
-  g.fillStyle = hg; rr(g, 44, 252, 760, 560, 22); g.fill();
-  g.fillStyle = 'rgba(8,18,16,.72)'; rr(g, 84, 596, 300, 54, 27); g.fill();
-  g.fillStyle = GOLD; g.beginPath(); g.arc(118, 623, 9, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.font = '700 30px system-ui, sans-serif'; g.textAlign = 'left';
-  g.fillText('PILIHAN UTAMA', 140, 635);
-  g.font = '800 62px system-ui, sans-serif';
-  g.fillText('Petualangan Bintang', 84, 716);
-  g.fillStyle = GREEN; rr(g, 84, 736, 264, 62, 31); g.fill();
-  g.fillStyle = '#fff'; g.font = '700 34px system-ui, sans-serif';
-  g.fillText('▶  Lihat detail', 116, 778);
-  // dots carousel
-  g.fillStyle = 'rgba(255,255,255,.85)'; rr(g, 330, 836, 240, 46, 23); g.fill();
-  for (let i = 0; i < 5; i++) {
-    g.fillStyle = i === 0 ? GREEN : '#b9cdc2';
-    if (i === 0) { rr(g, 356, 852, 44, 14, 7); g.fill(); }
-    else { g.beginPath(); g.arc(440 + (i - 1) * 36, 859, 7, 0, 7); g.fill(); }
-  }
-  // chip kategori
-  const cats = [['✓ Semua', 1], ['Trending sekarang', 0], ['Animasi: Trending', 0]];
-  let cx = 44;
-  cats.forEach(([name, sel]) => {
-    g.font = '700 34px system-ui, sans-serif';
-    const tw = g.measureText(name).width + 56;
-    g.fillStyle = sel ? GREEN : 'rgba(255,255,255,.8)'; rr(g, cx, 916, tw, 68, 34); g.fill();
-    g.fillStyle = sel ? '#fff' : INK; g.fillText(name, cx + 28, 961);
-    cx += tw + 20;
+  panelBase(g,w,h); header(g,w);
+  posterRaised(g,44,258,772,556,1);
+  const hg=g.createLinearGradient(0,540,0,814);
+  hg.addColorStop(0,'rgba(4,10,20,0)'); hg.addColorStop(1,'rgba(4,10,20,.78)');
+  g.fillStyle=hg; rr(g,44,258,772,556,26); g.fill();
+  darkBtn(g,84,592,312,58,29);
+  g.fillStyle=D.gold; g.beginPath(); g.arc(118,621,9,0,7); g.fill();
+  g.fillStyle='#fff'; g.font=F(800,29); g.textAlign='left';
+  g.fillText('P I L I H A N   U T A M A',142,632);
+  g.font=F(800,64); g.fillText('Petualangan Bintang',84,718);
+  accBtn(g,84,738,286,66,33);
+  icon(g,'play',126,771,38,'#fff');
+  g.fillStyle='#fff'; g.font=F(800,35); g.fillText('Lihat detail',160,784);
+  glass(g,336,842,228,48,24);
+  for(let i=0;i<5;i++){ g.fillStyle=i===0?D.acc1:'rgba(255,255,255,.35)';
+    if(i===0){rr(g,362,858,46,15,7);g.fill();}
+    else{g.beginPath();g.arc(448+(i-1)*36,865,7.5,0,7);g.fill();} }
+  let cx=44;
+  [['Semua',1],['Trending sekarang',0],['Animasi: Trending',0]].forEach(([name,sel])=>{
+    g.font=F(700,34); const tw=g.measureText(name).width+(sel?104:56);
+    if(sel)accBtn(g,cx,922,tw,70,35); else darkBtn(g,cx,922,tw,70,35);
+    if(sel)icon(g,'check',cx+36,957,34,'#fff',7);
+    g.fillStyle=sel?'#fff':D.ink; g.fillText(name,cx+(sel?62:28),969); cx+=tw+20;
   });
-  // bento Lanjut menonton + Trending
-  drawPoster(g, 44, 1024, 398, 300, 4);
-  g.fillStyle = 'rgba(0,0,0,.45)'; rr(g, 44, 1024, 398, 300, 22); g.fill();
-  g.fillStyle = 'rgba(8,18,16,.7)'; rr(g, 64, 1044, 236, 46, 12); g.fill();
-  g.fillStyle = TEAL; g.fillRect(76, 1056, 6, 22);
-  g.fillStyle = '#fff'; g.font = '700 28px system-ui, sans-serif'; g.fillText('Lanjut menonton', 94, 1077);
-  g.fillStyle = 'rgba(10,20,18,.55)'; g.beginPath(); g.arc(386, 1076, 34, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(374, 1058); g.lineTo(374, 1094); g.lineTo(404, 1076); g.closePath(); g.fill();
-  g.font = '800 36px system-ui, sans-serif';
-  g.fillText('Kota di Atas Awan', 68, 1216);
-  g.font = '600 30px system-ui, sans-serif'; g.fillText('Episode 1', 68, 1258);
-  g.fillText('11% ditonton', 68, 1296);
-  g.fillStyle = 'rgba(255,255,255,.35)'; rr(g, 68, 1310, 340, 8, 4); g.fill();
-  g.fillStyle = '#f59e0b'; rr(g, 68, 1310, 90, 8, 4); g.fill();
-  drawPoster(g, 466, 1024, 390, 300, 1);
-  g.fillStyle = 'rgba(8,18,16,.7)'; rr(g, 486, 1044, 150, 46, 12); g.fill();
-  g.fillStyle = TEAL; g.fillRect(498, 1056, 6, 22);
-  g.fillStyle = '#fff'; g.font = '700 28px system-ui, sans-serif'; g.fillText('Trending', 516, 1077);
-  g.font = '800 36px system-ui, sans-serif'; g.fillText('Petualangan', 490, 1258);
-  g.fillText('Bintang', 490, 1302);
-  // section poster 3 kolom + judul 2 baris
-  const sections = [
-    ['Trending sekarang', 2, ['Petualangan Bintang', 'Sekolah Sihir Kecil', 'Kapten Antariksa']],
-    ['Animasi: Trending', 5, ['Petualangan Bintang', 'Sekolah Sihir Kecil', 'Kapten Antariksa']],
-    ['Animasi: Populer', 8, ['Raja Lautan Biru', 'Hutan Berbisik', 'Kota di Atas Awan']],
-    ['Animasi: Komedi', 11, ['Sekolah Sihir Kecil', 'Kapten Antariksa', 'Raja Lautan Biru']],
-    ['Animasi: Drama', 14, ['Kapten Antariksa', 'Raja Lautan Biru', 'Pengantin Hutan']],
-  ];
-  sections.forEach(([label, seed, titles], r) => {
-    const y = 1408 + r * 560;
-    if (y > h - 120) return;
-    g.fillStyle = TEAL; g.fillRect(44, y - 38, 8, 46);
-    g.fillStyle = INK; g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'left';
-    g.fillText(label, 70, y);
-    g.fillStyle = GREEN; g.font = '700 32px system-ui, sans-serif'; g.textAlign = 'right';
-    g.fillText('Lihat semua →', 856, y); g.textAlign = 'left';
-    for (let i = 0; i < 3; i++) {
-      const px = 44 + i * 276;
-      drawPoster(g, px, y + 24, 256, 360, seed + i);
-      g.fillStyle = INK; g.font = '600 24px system-ui, sans-serif';
-      const words = titles[i].split(' ');
-      g.fillText(words.slice(0, 2).join(' '), px + 2, y + 428);
-      g.fillText(words.slice(2).join(' ') || '', px + 2, y + 468);
+  // bento timbul
+  posterRaised(g,44,1032,398,302,4); posterRaised(g,466,1032,390,302,1);
+  [[44,'Lanjut menonton'],[466,'Trending']].forEach(([x,label])=>{
+    darkBtn(g,x+20,1052,label.length*17+58,50,16);
+    g.fillStyle=D.acc1; rr(g,x+36,1066,7,24,3); g.fill();
+    g.fillStyle='#fff'; g.font=F(800,28); g.fillText(label,x+56,1087);
+  });
+  circBtn(g,386,1084,36,true); icon(g,'play',386,1084,40,'#fff');
+  g.fillStyle='#fff'; g.font=F(800,37);
+  g.fillText('Kota di Atas Awan',68,1226);
+  g.font=F(600,30); g.fillStyle='#d7e6f2';
+  g.fillText('Episode 1',68,1268); g.fillText('11% ditonton',68,1306);
+  g.fillStyle='rgba(255,255,255,.28)'; rr(g,68,1318,340,9,4); g.fill();
+  const pgr=g.createLinearGradient(68,0,158,0); pgr.addColorStop(0,'#fbbf24'); pgr.addColorStop(1,'#f59e0b');
+  g.fillStyle=pgr; rr(g,68,1318,92,9,4); g.fill();
+  g.fillStyle='#fff'; g.font=F(800,37);
+  g.fillText('Petualangan',490,1268); g.fillText('Bintang',490,1312);
+  const sections=[
+    ['Trending sekarang',2,['Petualangan Bintang','Sekolah Sihir Kecil','Kapten Antariksa']],
+    ['Animasi: Trending',5,['Petualangan Bintang','Sekolah Sihir Kecil','Kapten Antariksa']],
+    ['Animasi: Populer',8,['Raja Lautan Biru','Hutan Berbisik','Kota di Atas Awan']],
+    ['Animasi: Komedi',11,['Sekolah Sihir Kecil','Kapten Antariksa','Raja Lautan Biru']],
+    ['Animasi: Drama',14,['Kapten Antariksa','Raja Lautan Biru','Pengantin Hutan']]];
+  sections.forEach(([label,seed,titles],r)=>{
+    const y=1416+r*560; if(y>h-120)return;
+    g.fillStyle=D.acc1; rr(g,44,y-40,9,48,4); g.fill();
+    g.fillStyle=D.ink; g.font=F(800,43); g.textAlign='left'; g.fillText(label,72,y);
+    g.fillStyle='#7df0d4'; g.font=F(700,32); g.textAlign='right';
+    g.fillText('Lihat semua →',856,y); g.textAlign='left';
+    for(let i=0;i<3;i++){ const px=44+i*276;
+      posterRaised(g,px,y+26,256,360,seed+i);
+      g.fillStyle=D.ink; g.font=F(650,25);
+      const words=titles[i].split(' ');
+      g.fillText(words.slice(0,2).join(' '),px+2,y+432);
+      g.fillStyle=D.sub; g.fillText(words.slice(2).join(' ')||'',px+2,y+470);
     }
   });
 });
@@ -318,267 +354,164 @@ berandaTex.wrapS = berandaTex.wrapT = THREE.RepeatWrapping;
 berandaTex.repeat.set(1, 1600 / 2400);
 
 const cariTex = canvasTex(900, 1600, (g, w, h) => {
-  panelBase(g, w, h); header(g, w, false);
-  g.fillStyle = CARD; rr(g, 44, 176, 812, 104, 52); g.fill();
-  g.strokeStyle = GREEN; g.lineWidth = 5; rr(g, 44, 176, 812, 104, 52); g.stroke();
-  g.strokeStyle = SUB; g.lineWidth = 9;
-  g.beginPath(); g.arc(104, 220, 20, 0, 7); g.stroke();
-  g.beginPath(); g.moveTo(120, 236); g.lineTo(142, 258); g.stroke();
-  g.fillStyle = SUB; g.font = '600 34px system-ui, sans-serif'; g.textAlign = 'left';
-  g.fillText('Pencarian terakhir', 44, 356);
-  ['petualangan', 'animasi', 'keluarga'].forEach((word, i) => {
-    g.font = '600 34px system-ui, sans-serif';
-    const tw = g.measureText(word).width + 64;
-    g.fillStyle = CHIP; rr(g, 44 + i * 268, 384, tw, 66, 33); g.fill();
-    g.fillStyle = INK; g.fillText(word, 76 + i * 268, 428);
+  panelBase(g,w,h); header(g,w,false);
+  glass(g,44,182,812,108,54);
+  g.strokeStyle='rgba(45,212,191,.65)'; g.lineWidth=4; rr(g,46,184,808,104,52); g.stroke();
+  icon(g,'search',112,236,54,'#7df0d4',9);
+  g.fillStyle=D.sub; g.font=F(800,34); g.textAlign='left';
+  g.fillText('Pencarian terakhir',44,368);
+  ['petualangan','animasi','keluarga'].forEach((word,i)=>{
+    g.font=F(700,34); const tw=g.measureText(word).width+68;
+    darkBtn(g,44+i*268,394,tw,68,34);
+    g.fillStyle=D.ink; g.fillText(word,78+i*268,439);
   });
-  g.fillStyle = TEAL; g.fillRect(44, 512, 8, 46);
-  g.fillStyle = INK; g.font = '800 42px system-ui, sans-serif';
-  g.fillText('Hasil pencarian', 70, 550);
-  g.fillStyle = SUB; g.font = '600 30px system-ui, sans-serif';
-  g.fillText('Hasil dari sumber terpilih', 44, 1450);
+  g.fillStyle=D.acc1; rr(g,44,520,9,48,4); g.fill();
+  g.fillStyle=D.ink; g.font=F(800,43); g.fillText('Hasil pencarian',72,558);
+  g.fillStyle=D.sub; g.font=F(600,30);
+  g.fillText('Hasil dari sumber terpilih',44,1458);
 });
+function playerControls(g, land) {
+  // kontrol modern bersama portrait/landscape, koordinat lokal panggung
+}
 const detailTex = canvasTex(900, 1600, (g, w, h) => {
-  panelBase(g, w, h);
-  // area player hitam atas (seperti screenshot)
-  g.fillStyle = '#05080a'; rr(g, 0, 0, w, 520, 44); g.fill();
-  g.fillRect(0, 440, w, 80);
-  const circleBtn = (cx, cy, r) => {
-    g.fillStyle = 'rgba(28,38,44,.92)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  };
-  circleBtn(84, 92, 52);
-  g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(102, 70); g.lineTo(72, 92); g.lineTo(102, 114); g.stroke();
-  g.fillStyle = 'rgba(28,38,44,.92)'; rr(g, 356, 44, 188, 96, 48); g.fill();
-  g.fillStyle = '#fff'; g.font = '700 40px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText('Batal', 450, 107);
-  g.fillStyle = 'rgba(28,38,44,.92)'; rr(g, 624, 44, 232, 96, 48); g.fill();
-  g.fillStyle = TEAL; g.beginPath(); g.arc(668, 92, 11, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '700 38px system-ui, sans-serif';
-  g.fillText('Sumber C', 694, 106);
-  // skip -15 / tengah hijau / +15
-  [-1, 1].forEach(sgn => {
-    const cx = 450 + sgn * 190;
-    g.strokeStyle = '#fff'; g.lineWidth = 8;
-    g.beginPath(); g.arc(cx, 300, 52, Math.PI * .35, Math.PI * 1.95, sgn < 0); g.stroke();
-    g.fillStyle = '#fff'; g.font = '800 38px system-ui, sans-serif'; g.textAlign = 'center';
-    g.fillText('15', cx, 314);
-    g.beginPath();
-    const ax = cx + sgn * 46, ay = 256;
-    g.moveTo(ax, ay - 16); g.lineTo(ax + sgn * 26, ay + 12); g.lineTo(ax - sgn * 8, ay + 14);
-    g.closePath(); g.fill();
+  panelBase(g,w,h);
+  g.fillStyle='#04070c'; rr(g,0,0,w,528,48); g.fill(); g.fillRect(0,448,w,80);
+  circBtn(g,86,94,54); icon(g,'back',86,94,56,'#fff',9);
+  darkBtn(g,352,46,196,96,48);
+  g.fillStyle='#fff'; g.font=F(800,40); g.textAlign='center'; g.fillText('Batal',450,110);
+  darkBtn(g,616,46,240,96,48);
+  g.fillStyle=D.acc1; g.beginPath(); g.arc(660,94,11,0,7); g.fill();
+  g.fillStyle='#fff'; g.textAlign='left'; g.font=F(800,38); g.fillText('Sumber C',686,108);
+  [-1,1].forEach(sgn=>{
+    const cx=450+sgn*196;
+    circBtn(g,cx,302,58);
+    g.strokeStyle='#fff'; g.lineWidth=8; g.lineCap='round';
+    g.beginPath(); g.arc(cx,302,38,Math.PI*.35,Math.PI*1.95,sgn<0); g.stroke();
+    g.fillStyle='#fff'; g.font=F(800,34); g.textAlign='center'; g.fillText('15',cx,315);
+    const ax=cx+sgn*34, ay=266;
+    g.beginPath(); g.moveTo(ax,ay-15); g.lineTo(ax+sgn*24,ay+11); g.lineTo(ax-sgn*7,ay+13); g.closePath(); g.fill();
   });
-  g.fillStyle = GREEN; g.beginPath(); g.arc(450, 300, 66, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.beginPath();
-  g.moveTo(430, 264); g.lineTo(430, 336); g.lineTo(492, 300); g.closePath(); g.fill();
-  // seek bar satu baris
-  g.textAlign = 'left'; g.font = '600 34px system-ui, sans-serif'; g.fillStyle = '#e6edf2';
-  g.fillText('12:34', 40, 478);
-  g.fillStyle = 'rgba(255,255,255,.28)'; rr(g, 168, 462, 430, 10, 5); g.fill();
-  g.fillStyle = '#fff'; rr(g, 168, 462, 190, 10, 5); g.fill();
-  g.beginPath(); g.arc(358, 467, 15, 0, 7); g.fill();
-  g.fillStyle = '#e6edf2'; g.fillText('24:00', 626, 478);
-  circleBtn(800, 462, 46);
-  g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath();
-  g.moveTo(782, 452); g.lineTo(782, 436); g.lineTo(798, 436);
-  g.moveTo(802, 436); g.lineTo(818, 436); g.lineTo(818, 452);
-  g.moveTo(818, 472); g.lineTo(818, 488); g.lineTo(802, 488);
-  g.moveTo(798, 488); g.lineTo(782, 488); g.lineTo(782, 472); g.stroke();
-  // sheet terang: poster kecil + judul + meta + genre
-  drawPoster(g, 44, 556, 168, 236, 2);
-  g.fillStyle = INK; g.textAlign = 'left'; g.font = '800 58px system-ui, sans-serif';
-  g.fillText('Petualangan', 244, 632);
-  g.fillText('Bintang', 244, 700);
-  g.fillStyle = '#cdeedd'; rr(g, 244, 726, 196, 56, 28); g.fill();
-  g.fillStyle = GREEN_D; g.font = '700 34px system-ui, sans-serif';
-  g.fillText('Episode 9', 274, 764);
-  g.fillStyle = SUB; g.font = '600 36px system-ui, sans-serif';
-  g.fillText('2026 · Animasi · ', 244, 842);
-  g.fillStyle = '#d97706'; g.fillText('★ 8.7', 560, 842);
-  const genres = ['Aksi', 'Petualangan', 'Komedi', 'Drama', 'Fantasi'];
-  let gx = 44;
-  genres.forEach(name => {
-    g.font = '600 32px system-ui, sans-serif';
-    const tw = g.measureText(name).width + 52;
-    g.fillStyle = CHIP; rr(g, gx, 892, tw, 60, 30); g.fill();
-    g.fillStyle = INK; g.fillText(name, gx + 26, 933);
-    gx += tw + 16;
+  circBtn(g,450,302,70,true); icon(g,'play',450,302,72,'#fff');
+  g.textAlign='left'; g.font=F(700,34); g.fillStyle='#dbe9f5'; g.fillText('12:34',40,482);
+  g.fillStyle='rgba(255,255,255,.25)'; rr(g,168,464,430,11,5); g.fill();
+  const sg=g.createLinearGradient(168,0,358,0); sg.addColorStop(0,D.acc1); sg.addColorStop(1,'#7df0d4');
+  g.fillStyle=sg; rr(g,168,464,190,11,5); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(358,469,16,0,7); g.fill();
+  g.strokeStyle='rgba(45,212,191,.8)'; g.lineWidth=4; g.beginPath(); g.arc(358,469,16,0,7); g.stroke();
+  g.fillStyle='#dbe9f5'; g.fillText('24:00',626,482);
+  circBtn(g,802,464,48); icon(g,'fullscreen',802,464,52,'#fff',7);
+  posterRaised(g,44,564,170,238,2);
+  g.fillStyle=D.ink; g.textAlign='left'; g.font=F(800,60);
+  g.fillText('Petualangan',246,640); g.fillText('Bintang',246,710);
+  accBtn(g,246,734,200,58,29);
+  g.fillStyle='#fff'; g.font=F(800,34); g.textAlign='center'; g.fillText('Episode 9',346,773);
+  g.textAlign='left'; g.fillStyle=D.sub; g.font=F(650,36);
+  g.fillText('2026 · Animasi · ',246,852);
+  g.fillStyle=D.gold; g.fillText('★ 8.7',562,852);
+  let gx=44;
+  ['Aksi','Petualangan','Komedi','Drama','Fantasi'].forEach(name=>{
+    g.font=F(700,32); const tw=g.measureText(name).width+56;
+    darkBtn(g,gx,898,tw,62,31);
+    g.fillStyle=D.ink; g.fillText(name,gx+28,940); gx+=tw+16;
   });
-  // Tonton sekarang + hati + unduh
-  g.fillStyle = GREEN; rr(g, 44, 990, 560, 104, 34); g.fill();
-  g.fillStyle = '#fff'; g.font = '800 42px system-ui, sans-serif'; g.textAlign = 'center';
-  g.fillText('▶  Tonton sekarang', 324, 1056);
-  g.textAlign = 'left';
-  [[640, 'heart'], [764, 'dl']].forEach(([bx, kind]) => {
-    g.fillStyle = CHIP; rr(g, bx, 990, 104, 104, 34); g.fill();
-    if (kind === 'heart') {
-      g.strokeStyle = INK; g.lineWidth = 7; g.beginPath();
-      g.moveTo(bx + 52, 1066); g.bezierCurveTo(bx + 8, 1032, bx + 22, 1002, bx + 42, 1002);
-      g.bezierCurveTo(bx + 50, 1002, bx + 52, 1010, bx + 52, 1016);
-      g.bezierCurveTo(bx + 52, 1010, bx + 54, 1002, bx + 62, 1002);
-      g.bezierCurveTo(bx + 82, 1002, bx + 96, 1032, bx + 52, 1066); g.stroke();
-    } else {
-      g.fillStyle = INK; g.fillRect(bx + 45, 1012, 14, 40);
-      g.beginPath(); g.moveTo(bx + 28, 1044); g.lineTo(bx + 76, 1044); g.lineTo(bx + 52, 1074); g.closePath(); g.fill();
-      g.fillRect(bx + 26, 1080, 52, 8);
-    }
+  accBtn(g,44,996,560,108,36);
+  icon(g,'play',132,1050,52,'#fff');
+  g.fillStyle='#fff'; g.font=F(800,43); g.textAlign='center';
+  g.fillText('Tonton sekarang',356,1066); g.textAlign='left';
+  [[640,'heart'],[764,'download']].forEach(([bx,ic])=>{
+    darkBtn(g,bx,996,106,108,36); icon(g,ic,bx+53,1050,58,'#e8f6f0',7);
   });
-  // Episode + musim + grid 6 kolom
-  g.fillStyle = TEAL; g.fillRect(44, 1140, 8, 46);
-  g.fillStyle = INK; g.font = '800 42px system-ui, sans-serif';
-  g.fillText('Episode', 70, 1178);
-  g.fillStyle = CHIP; rr(g, 520, 1124, 336, 72, 24); g.fill();
-  g.fillStyle = INK; g.font = '600 32px system-ui, sans-serif';
-  g.fillText('Musim tidak diketahui', 548, 1170);
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
-    const x = 44 + c * 138, y = 1224 + r * 128, sel = r === 1 && c === 2;
-    g.fillStyle = sel ? GREEN : CHIP; rr(g, x, y, 122, 110, 26); g.fill();
-    g.fillStyle = sel ? '#fff' : INK; g.font = '700 40px system-ui, sans-serif';
-    g.textAlign = 'center'; g.fillText(String(r * 6 + c + 7), x + 61, y + 70);
-    if (sel) { g.beginPath(); g.moveTo(x + 22, y + 84); g.lineTo(x + 22, y + 100);
-      g.lineTo(x + 38, y + 92); g.closePath(); g.fill();
-      g.beginPath(); g.arc(x + 54, y + 92, 6, 0, 7); g.fill(); }
-    g.textAlign = 'left';
+  g.fillStyle=D.acc1; rr(g,44,1146,9,48,4); g.fill();
+  g.fillStyle=D.ink; g.font=F(800,43); g.fillText('Episode',72,1184);
+  darkBtn(g,512,1130,344,74,26);
+  g.fillStyle=D.ink; g.font=F(700,32); g.fillText('Musim tidak diketahui',540,1178);
+  for(let r=0;r<2;r++)for(let c=0;c<6;c++){
+    const x=44+c*138,y=1230+r*130,sel=r===1&&c===2;
+    if(sel)accBtn(g,x,y,124,112,28); else darkBtn(g,x,y,124,112,28);
+    g.fillStyle=sel?'#fff':D.ink; g.font=F(800,41); g.textAlign='center';
+    g.fillText(String(r*6+c+7),x+62,y+72);
+    if(sel){icon(g,'play',x+30,y+92,26,'#fff');
+      g.beginPath(); g.arc(x+56,y+92,6,0,7); g.fill();}
+    g.textAlign='left';
   }
-  g.fillStyle = GREEN; g.font = '700 34px system-ui, sans-serif';
-  g.fillText('Detail episode  ⌄', 44, 1548);
+  g.fillStyle='#7df0d4'; g.font=F(800,34); g.fillText('Detail episode  ⌄',44,1556);
 });
+function ctrlRow(g, items, y, x0, step, labelY) {
+  items.forEach(([ic,label],i)=>{
+    const cx=x0+i*step;
+    if(ic==='HQ'){ darkBtn(g,cx-44,y-42,88,62,18);
+      g.fillStyle='#fff'; g.font=F(800,34); g.textAlign='center'; g.fillText('HQ',cx,y+2); }
+    else icon(g,ic,cx,y-12,56,'#e8f2fa',7);
+    if(label){g.fillStyle='#a9bfd2'; g.font=F(650,24); g.textAlign='center'; g.fillText(label,cx,labelY);}
+  });
+  g.textAlign='left';
+}
 const playerTex = canvasTex(900, 1600, (g, w, h) => {
-  panelBase(g, w, h);
-  // panggung landscape hitam seperti screenshot player
-  g.fillStyle = '#04070a'; rr(g, 0, 300, w, 900, 36); g.fill();
-  drawPoster(g, 24, 324, w - 48, 560, 6);
-  const pg = g.createLinearGradient(0, 324, 0, 884);
-  pg.addColorStop(0, 'rgba(0,0,0,.42)'); pg.addColorStop(.45, 'rgba(0,0,0,0)');
-  pg.addColorStop(1, 'rgba(0,0,0,.55)');
-  g.fillStyle = pg; rr(g, 24, 324, w - 48, 560, 22); g.fill();
-  const cbtn = (cx, cy, r = 42) => {
-    g.fillStyle = 'rgba(28,38,44,.9)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  };
-  cbtn(86, 404);
-  g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(102, 384); g.lineTo(74, 404); g.lineTo(102, 424); g.stroke();
-  g.fillStyle = '#fff'; g.font = '800 40px system-ui, sans-serif'; g.textAlign = 'left';
-  g.font = '800 36px system-ui, sans-serif';
-  g.fillText('Petualangan Bintang', 152, 418);
-  // ikon kanan atas: sumber, unduh, kunci rotasi, mini player
-  [560, 656, 752, 848].forEach(cx => cbtn(cx - 24, 404, 40));
-  g.strokeStyle = '#cfe8ff'; g.lineWidth = 7;
-  g.beginPath(); g.arc(536, 404, 20, Math.PI * .3, Math.PI * 1.8); g.stroke();
-  g.beginPath(); g.moveTo(556, 386); g.lineTo(560, 408); g.lineTo(538, 404); g.closePath();
-  g.fillStyle = '#cfe8ff'; g.fill();
-  g.fillRect(626, 384, 12, 30);
-  g.beginPath(); g.moveTo(612, 408); g.lineTo(652, 408); g.lineTo(632, 432); g.closePath(); g.fill();
-  g.save(); g.translate(728, 404); g.rotate(.7);
-  g.strokeRect(-18, -26, 36, 52); g.restore();
-  g.strokeRect(796, 386, 56, 40);
-  g.fillStyle = '#cfe8ff'; g.fillRect(824, 402, 28, 24);
-  // kunci kiri + daftar episode kanan
-  cbtn(86, 640, 44); cbtn(814, 640, 44);
-  g.fillStyle = '#fff'; rr(g, 70, 640, 32, 28, 6); g.fill();
-  g.strokeStyle = '#fff'; g.lineWidth = 7;
-  g.beginPath(); g.arc(86, 640, 13, Math.PI, 0); g.stroke();
-  g.lineWidth = 6;
-  [622, 640, 658].forEach(y => { g.beginPath(); g.moveTo(792, y); g.lineTo(826, y); g.stroke(); });
-  g.fillStyle = '#fff'; g.beginPath();
-  g.moveTo(830, 630); g.lineTo(830, 650); g.lineTo(848, 640); g.closePath(); g.fill();
-  // tombol play tengah
-  g.fillStyle = GREEN; g.beginPath(); g.arc(450, 624, 62, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.beginPath();
-  g.moveTo(430, 590); g.lineTo(430, 658); g.lineTo(488, 624); g.closePath(); g.fill();
-  // seek + waktu
-  g.fillStyle = 'rgba(255,255,255,.28)'; rr(g, 56, 934, 788, 10, 5); g.fill();
-  g.fillStyle = TEAL; rr(g, 56, 934, 330, 10, 5); g.fill();
-  g.beginPath(); g.arc(386, 939, 15, 0, 7); g.fill();
-  g.fillStyle = '#e6edf2'; g.font = '600 34px system-ui, sans-serif';
-  g.fillText('12:34', 56, 1004);
-  g.textAlign = 'right'; g.fillText('24:00', 844, 1004); g.textAlign = 'left';
-  // Ep. Sebelumnya / Selanjutnya
-  [[56, '⏮  Ep. Sebelumnya'], [404, 'Ep. Selanjutnya  ⏭']].forEach(([x, label]) => {
-    g.fillStyle = 'rgba(28,38,44,.94)'; rr(g, x, 1036, 330, 84, 42); g.fill();
-    g.fillStyle = '#fff'; g.font = '700 32px system-ui, sans-serif';
-    g.fillText(label, x + 30, 1090);
+  panelBase(g,w,h);
+  g.fillStyle='#03060a'; rr(g,0,296,w,912,40); g.fill();
+  posterRaised(g,24,320,w-48,564,6);
+  const pg=g.createLinearGradient(0,320,0,884);
+  pg.addColorStop(0,'rgba(3,8,16,.55)'); pg.addColorStop(.45,'rgba(3,8,16,0)');
+  pg.addColorStop(1,'rgba(3,8,16,.66)');
+  g.fillStyle=pg; rr(g,24,320,w-48,564,26); g.fill();
+  circBtn(g,88,406,44); icon(g,'back',88,406,50,'#fff',8);
+  g.fillStyle='#fff'; g.font=F(800,38); g.textAlign='left';
+  g.fillText('Petualangan Bintang',154,420);
+  [['refresh',536],['download',632],['rotate',728],['mini',824]].forEach(([ic,cx])=>{
+    circBtn(g,cx,406,42); icon(g,ic,cx,406,50,'#d9f6ec',7);
   });
-  // kontrol bawah: Sesuaikan, kecepatan, subtitle, HQ, resize, fullscreen
-  const ctrls = [['▦', 'Sesuaikan'], ['◔', '1,15×'], ['▭', 'Subtitle'], ['HQ', ''], ['⇄', ''], ['⛶', '']];
-  ctrls.forEach(([icon, label], i) => {
-    const cx = 104 + i * 138;
-    g.fillStyle = '#e6edf2'; g.font = '700 40px system-ui, sans-serif'; g.textAlign = 'center';
-    g.fillText(icon, cx, 1186);
-    if (label) { g.fillStyle = '#aebfd0'; g.font = '600 24px system-ui, sans-serif'; g.fillText(label, cx, 1230); }
+  circBtn(g,88,642,46); icon(g,'lock',88,642,50,'#fff',7);
+  circBtn(g,812,642,46); icon(g,'list',812,642,54,'#fff',7);
+  circBtn(g,450,626,66,true); icon(g,'play',450,626,70,'#fff');
+  g.fillStyle='rgba(255,255,255,.25)'; rr(g,56,936,788,11,5); g.fill();
+  const sg=g.createLinearGradient(56,0,386,0); sg.addColorStop(0,D.acc1); sg.addColorStop(1,'#7df0d4');
+  g.fillStyle=sg; rr(g,56,936,330,11,5); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(386,941,16,0,7); g.fill();
+  g.fillStyle='#dbe9f5'; g.font=F(700,34); g.fillText('12:34',56,1008);
+  g.textAlign='right'; g.fillText('24:00',844,1008); g.textAlign='left';
+  [[56,'skipb','Ep. Sebelumnya'],[404,'skipf','Ep. Selanjutnya']].forEach(([x,ic,label])=>{
+    darkBtn(g,x,1038,340,86,43);
+    icon(g,ic,x+(ic==='skipb'?52:288),1081,48,'#fff');
+    g.fillStyle='#fff'; g.font=F(800,32);
+    g.fillText(label,x+(ic==='skipb'?92:34),1093);
   });
-  g.textAlign = 'left';
-  // di bawah panggung: lanjut menonton (sheet terang)
-  g.fillStyle = INK; g.font = '800 40px system-ui, sans-serif';
-  g.fillText('Lanjut menonton', 52, 1330);
-  g.fillStyle = 'rgba(20,60,45,.14)'; rr(g, 52, 1362, 796, 14, 7); g.fill();
-  g.fillStyle = GREEN; rr(g, 52, 1362, 430, 14, 7); g.fill();
-  g.fillStyle = SUB; g.font = '600 32px system-ui, sans-serif';
-  g.fillText('Episode 9 · 54% ditonton', 52, 1436);
+  ctrlRow(g,[['grid','Sesuaikan'],['gauge','1,15×'],['subtitle','Subtitle'],['HQ',''],['resize',''],['fullscreen','']],1188,104,138,1236);
+  g.fillStyle=D.ink; g.font=F(800,41); g.fillText('Lanjut menonton',52,1338);
+  g.fillStyle='rgba(255,255,255,.16)'; rr(g,52,1368,796,15,7); g.fill();
+  const lg=g.createLinearGradient(52,0,482,0); lg.addColorStop(0,D.acc1); lg.addColorStop(1,'#7df0d4');
+  g.fillStyle=lg; rr(g,52,1368,430,15,7); g.fill();
+  g.fillStyle=D.sub; g.font=F(650,32); g.fillText('Episode 9 · 54% ditonton',52,1444);
 });
-
-/* v11: fullscreen player LANDSCAPE 1600x900, kontrol asli landscape */
 const playerLandTex = canvasTex(1600, 900, (g, w, h) => {
-  g.fillStyle = '#04070a'; g.fillRect(0, 0, w, h);
-  drawPoster(g, 0, 0, w, h, 6);
-  const pg = g.createLinearGradient(0, 0, 0, h);
-  pg.addColorStop(0, 'rgba(0,0,0,.5)'); pg.addColorStop(.4, 'rgba(0,0,0,0)');
-  pg.addColorStop(1, 'rgba(0,0,0,.62)');
-  g.fillStyle = pg; g.fillRect(0, 0, w, h);
-  const cbtn = (cx, cy, r = 44) => {
-    g.fillStyle = 'rgba(24,34,42,.88)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
-  };
-  cbtn(84, 84);
-  g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(100, 62); g.lineTo(70, 84); g.lineTo(100, 106); g.stroke();
-  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '800 46px system-ui, sans-serif';
-  g.fillText('Petualangan Bintang', 156, 100);
-  g.font = '600 34px system-ui, sans-serif'; g.fillStyle = '#cfe0d8';
-  g.fillText('Episode 9', 156, 148);
-  // ikon kanan atas: sumber, unduh, kunci rotasi, mini player
-  [1180, 1304, 1428, 1524].forEach(cx => cbtn(cx, 84, 42));
-  g.strokeStyle = '#cfe8ff'; g.lineWidth = 7;
-  g.beginPath(); g.arc(1180, 84, 21, Math.PI * .3, Math.PI * 1.8); g.stroke();
-  g.beginPath(); g.moveTo(1200, 66); g.lineTo(1204, 88); g.lineTo(1182, 84); g.closePath();
-  g.fillStyle = '#cfe8ff'; g.fill();
-  g.fillRect(1298, 62, 12, 32);
-  g.beginPath(); g.moveTo(1284, 88); g.lineTo(1324, 88); g.lineTo(1304, 112); g.closePath(); g.fill();
-  g.save(); g.translate(1428, 84); g.rotate(.7); g.strokeRect(-18, -27, 36, 54); g.restore();
-  g.strokeRect(1496, 66, 56, 40); g.fillRect(1524, 82, 28, 24);
-  // kunci kiri + daftar episode kanan
-  cbtn(84, 450, 46); cbtn(1516, 450, 46);
-  g.fillStyle = '#fff'; rr(g, 68, 450, 32, 28, 6); g.fill();
-  g.strokeStyle = '#fff'; g.lineWidth = 7;
-  g.beginPath(); g.arc(84, 450, 13, Math.PI, 0); g.stroke();
-  g.lineWidth = 6;
-  [432, 450, 468].forEach(y => { g.beginPath(); g.moveTo(1494, y); g.lineTo(1528, y); g.stroke(); });
-  g.fillStyle = '#fff'; g.beginPath();
-  g.moveTo(1532, 440); g.lineTo(1532, 460); g.lineTo(1550, 450); g.closePath(); g.fill();
-  // indikator memutar (pause) tengah, halus
-  g.fillStyle = 'rgba(14,124,102,.92)'; g.beginPath(); g.arc(800, 450, 66, 0, 7); g.fill();
-  g.fillStyle = '#fff'; g.fillRect(772, 414, 18, 72); g.fillRect(810, 414, 18, 72);
-  // seek + waktu
-  g.fillStyle = 'rgba(255,255,255,.3)'; rr(g, 64, 716, 1472, 11, 5); g.fill();
-  g.fillStyle = TEAL; rr(g, 64, 716, 620, 11, 5); g.fill();
-  g.beginPath(); g.arc(684, 721, 16, 0, 7); g.fill();
-  g.fillStyle = '#e6edf2'; g.font = '600 36px system-ui, sans-serif';
-  g.fillText('12:34', 64, 782);
-  g.textAlign = 'right'; g.fillText('24:00', 1536, 782); g.textAlign = 'left';
-  // Ep. Sebelumnya / Selanjutnya
-  [[64, '⏮  Ep. Sebelumnya'], [1136, 'Ep. Selanjutnya  ⏭']].forEach(([x, label]) => {
-    g.fillStyle = 'rgba(24,34,42,.94)'; rr(g, x, 806, 400, 72, 36); g.fill();
-    g.fillStyle = '#fff'; g.font = '700 34px system-ui, sans-serif';
-    g.fillText(label, x + 34, 853);
+  g.fillStyle='#03060a'; g.fillRect(0,0,w,h);
+  drawPoster(g,0,0,w,h,6);
+  const pg=g.createLinearGradient(0,0,0,h);
+  pg.addColorStop(0,'rgba(3,8,16,.58)'); pg.addColorStop(.4,'rgba(3,8,16,0)');
+  pg.addColorStop(1,'rgba(3,8,16,.70)');
+  g.fillStyle=pg; g.fillRect(0,0,w,h);
+  circBtn(g,86,86,46); icon(g,'back',86,86,54,'#fff',9);
+  g.fillStyle='#fff'; g.textAlign='left'; g.font=F(800,48);
+  g.fillText('Petualangan Bintang',158,102);
+  g.font=F(650,34); g.fillStyle='#cfe8dc'; g.fillText('Episode 9',158,150);
+  [['refresh',1180],['download',1304],['rotate',1428],['mini',1524]].forEach(([ic,cx])=>{
+    circBtn(g,cx,86,44); icon(g,ic,cx,86,52,'#d9f6ec',7);
   });
-  // kontrol bawah tengah: Sesuaikan, kecepatan, subtitle, HQ, resize, fullscreen
-  const ctrls = [['▦', 'Sesuaikan'], ['◔', '1,15×'], ['▭', 'Subtitle'], ['HQ', ''], ['⇄', ''], ['⛶', '']];
-  ctrls.forEach(([icon, label], i) => {
-    const cx = 560 + i * 118;
-    g.fillStyle = '#e6edf2'; g.font = '700 38px system-ui, sans-serif'; g.textAlign = 'center';
-    g.fillText(icon, cx, 848);
-    if (label) { g.fillStyle = '#aebfd0'; g.font = '600 22px system-ui, sans-serif'; g.fillText(label, cx, 880); }
+  circBtn(g,86,450,48); icon(g,'lock',86,450,52,'#fff',7);
+  circBtn(g,1514,450,48); icon(g,'list',1514,450,56,'#fff',7);
+  circBtn(g,800,450,70,true); icon(g,'pause',800,450,74,'#fff');
+  g.fillStyle='rgba(255,255,255,.28)'; rr(g,64,714,1472,12,6); g.fill();
+  const sg=g.createLinearGradient(64,0,684,0); sg.addColorStop(0,D.acc1); sg.addColorStop(1,'#7df0d4');
+  g.fillStyle=sg; rr(g,64,714,620,12,6); g.fill();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(684,720,17,0,7); g.fill();
+  g.fillStyle='#dbe9f5'; g.font=F(700,36); g.fillText('12:34',64,784);
+  g.textAlign='right'; g.fillText('24:00',1536,784); g.textAlign='left';
+  [[64,'skipb','Ep. Sebelumnya'],[1128,'skipf','Ep. Selanjutnya']].forEach(([x,ic,label])=>{
+    darkBtn(g,x,806,408,74,37);
+    icon(g,ic,x+(ic==='skipb'?54:354),843,50,'#fff');
+    g.fillStyle='#fff'; g.font=F(800,34);
+    g.fillText(label,x+(ic==='skipb'?96:36),855);
   });
-  g.textAlign = 'left';
+  ctrlRow(g,[['grid','Sesuaikan'],['gauge','1,15×'],['subtitle','Subtitle'],['HQ',''],['resize',''],['fullscreen','']],848,560,118,882);
 });
 const lockTex = canvasTex(540, 1080, (g, w, h) => {
   const grad = g.createLinearGradient(0, 0, 0, h);
@@ -595,12 +528,12 @@ const lockTex = canvasTex(540, 1080, (g, w, h) => {
 const notifTex = canvasTex(1024, 280, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
-  g.fillStyle = 'rgba(248,250,252,.97)'; rr(g, 24, 24, w - 48, h - 48, 48); g.fill();
+  const ng=g.createLinearGradient(0,24,0,h-24); ng.addColorStop(0,'rgba(52,78,110,.97)'); ng.addColorStop(1,'rgba(16,30,50,.97)'); g.fillStyle=ng; rr(g,24,24,w-48,h-48,52); g.fill(); g.strokeStyle='rgba(167,243,208,.35)'; g.lineWidth=3; rr(g,26,26,w-52,h-52,50); g.stroke();
   g.shadowColor = 'transparent';
   g.drawImage(iconImg, 56, 62, 156, 156);
-  g.textAlign = 'left'; g.fillStyle = '#111827';
+  g.textAlign = 'left'; g.fillStyle = '#f4f8fb';
   g.font = '800 54px system-ui, sans-serif'; g.fillText('MoviRo', 248, 128);
-  g.fillStyle = '#5b6b82'; g.font = '500 44px system-ui, sans-serif';
+  g.fillStyle = '#a9bfd2'; g.font = '600 44px system-ui, sans-serif';
   g.fillText('Lanjutin tontonanmu yuk', 248, 196);
 });
 const woodTex = canvasTex(1024, 512, (g, w, h) => {
@@ -705,8 +638,8 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
       const wtex = canvasTex(640, 190, (g) => {
         g.clearRect(0, 0, 640, 190); g.textAlign = 'center';
         g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 16; g.shadowOffsetY = 5;
-        let fs = 128; g.font = `800 ${fs}px system-ui, sans-serif`;
-        while (g.measureText(wd).width > 610 && fs > 40) { fs -= 8; g.font = `800 ${fs}px system-ui, sans-serif`; }
+        let fs = 132; g.font = `850 ${fs}px system-ui, sans-serif`; try{g.letterSpacing='-2px';}catch(e){}
+        while (g.measureText(wd).width > 610 && fs > 40) { fs -= 8; g.font = `850 ${fs}px system-ui, sans-serif`; }
         g.fillStyle = wi % 3 === 2 ? '#5eead4' : '#fff6e8';
         g.fillText(wd, 320, 132);
       });
@@ -722,39 +655,7 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
   });
   return grp;
 }
-/* v12: elemen UI bebas mengambang di layer kedalaman berbeda */
-function chipPlane(label, w = 1.9, sel = false) {
-  const tex = canvasTex(420, 130, (g) => {
-    g.clearRect(0, 0, 420, 130);
-    g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 18; g.shadowOffsetY = 6;
-    g.fillStyle = sel ? GREEN : 'rgba(255,255,255,.94)'; rr(g, 8, 18, 404, 94, 47); g.fill();
-    g.shadowColor = 'transparent'; g.fillStyle = sel ? '#fff' : INK;
-    g.font = '700 46px system-ui, sans-serif'; g.textAlign = 'center';
-    g.fillText(label, 210, 80);
-  });
-  return plane(w, w * 130 / 420, tex);
-}
-const floaters = [];
-function addFloaters(parent, seed) {
-  const items = [
-    posterPlane(seed, 1.5, 2.1), posterPlane(seed + 2, 1.15, 1.6),
-    chipPlane('Trending', 1.9, true), chipPlane('Sumber C', 1.7),
-    chipPlane('Episode 9', 1.8), posterPlane(seed + 4, .95, 1.33),
-  ];
-  const spots = [
-    [-3.05, 2.6, -2.6], [2.75, 1.4, 1.8], [-2.95, -1.2, 2.2],
-    [2.9, 3.6, -3.2], [2.8, -2.9, 1.2], [-3.1, -3.4, -1.8],
-  ];
-  items.forEach((m, i) => {
-    m.position.set(...spots[i]);
-    m.rotation.y = (i % 2 ? -.28 : .28);
-    m.material.opacity = .96;
-    const sh = contactShadow(1.8, .5, .5);
-    sh.position.set(spots[i][0] + .25, spots[i][1] - 1.25, spots[i][2] - .3);
-    parent.add(sh, m);
-    floaters.push({ m, sh, base: spots[i].slice(), ph: seed + i * 1.7, depth: spots[i][2] });
-  });
-}
+/* v13: floater luar panel (chip Trending/Sumber/Episode, poster samping) dihapus atas koreksi Aza; hanya elemen scene yang mengambang */
 function panelMesh(tex) {
   const grp = new THREE.Group();
   /* v12: frame HP dihapus, panel UI mengambang bebas */
@@ -764,7 +665,7 @@ function panelMesh(tex) {
   shadow.position.set(.38, -.42, -.34);
   const glow = softGlow(PW + 3.8, PH + 3.8, 0xffc98f, .24);
   glow.position.set(-.3, .3, -.5);
-  const face = plane(PW, PH, tex, { color: 0xb9bdc6 }); face.position.z = .1;  // panel diredupkan malam
+  const face = plane(PW, PH, tex); face.position.z = .1;  // panel diredupkan malam
   grp.add(glow, shadow, face);
   grp.position.set(PCX, PCY, 0);
   return grp;
@@ -1029,7 +930,6 @@ specials.push(t => {
   bottomNav.visible = t > 4.95;
 });
 kinetic(berandaG, 'Semua tontonanmu,\nsatu tempat.', 5.6, 7.1, 5.6);
-addFloaters(berandaG, 1);
 specials.push(t => {
   // portal zoom: panel membesar dari ukuran layar HP ke penuh
   const k = easeMain(seg(t, 4.6, 5.35));
@@ -1047,7 +947,6 @@ const searchG = new THREE.Group(); scene.add(searchG);
 const searchPanel = panelMesh(cariTex);
 searchG.add(searchPanel);
 kinetic(searchG, 'Cari. Ketemu.', 12.75, 14.6, 4.6);
-addFloaters(searchG, 3);
 const typedPlane = (() => {
   const c = document.createElement('canvas'); c.width = 900; c.height = 130;
   const g = c.getContext('2d');
@@ -1099,7 +998,6 @@ const detailG = new THREE.Group(); scene.add(detailG);
 const detailPanel = panelMesh(detailTex);
 detailG.add(detailPanel);
 kinetic(detailG, 'Detail rapi, episode\ntinggal pilih.', 16.1, 17.9, 5.6);
-addFloaters(detailG, 5);
 const badgeAt = (draw, x, at) => {
   const m = plane(1.05, 1.05, canvasTex(300, 300, draw));
   m.position.set(x, -0.05, .8); m.material.opacity = 0; detailG.add(m);
@@ -1118,7 +1016,7 @@ badgeAt((g) => {
 badgeAt((g) => {
   g.clearRect(0, 0, 300, 300);
   g.fillStyle = GOLD; g.beginPath(); g.arc(150, 150, 138, 0, 7); g.fill();
-  g.fillStyle = '#3a2a05'; g.fillRect(132, 62, 36, 96);
+  g.fillStyle = '#fbbf24'; g.fillRect(132, 62, 36, 96);
   g.beginPath(); g.moveTo(92, 140); g.lineTo(208, 140); g.lineTo(150, 216); g.closePath(); g.fill();
   g.fillRect(84, 232, 132, 18);
 }, 1.72, 17.05);
@@ -1152,11 +1050,10 @@ const fsPanel = new THREE.Group();
   playerG.add(fsPanel);
 }
 kinetic(playerG, 'Putar, lalu\nkecilkan.', 19.1, 21.2, 4.8);
-addFloaters(playerG, 7);
 const miniPopup = plane(3.35, 1.95, canvasTex(880, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   g.shadowColor = 'rgba(10,30,22,.45)'; g.shadowBlur = 34; g.shadowOffsetY = 14;
-  g.fillStyle = '#04070a'; rr(g, 18, 18, w - 36, h - 36, 44); g.fill();
+  raised(g,18,18,w-36,h-36,46,'rgba(40,62,90,.97)','rgba(10,20,36,.98)',.55);
   g.shadowColor = 'transparent';
   drawPoster(g, 34, 34, w - 68, h - 150, 6);
   g.fillStyle = 'rgba(0,0,0,.38)'; rr(g, 34, 34, w - 68, h - 150, 22); g.fill();
@@ -1187,7 +1084,7 @@ miniPopup.material.opacity = 0;
 playerG.add(miniPopup);
 const playBtn = plane(2.1, 2.1, canvasTex(400, 400, (g) => {
   g.clearRect(0, 0, 400, 400);
-  g.fillStyle = '#0e7c66'; g.beginPath(); g.arc(200, 200, 168, 0, 7); g.fill();
+  circBtn(g,200,200,168,true);
   g.fillStyle = '#ffffff'; g.beginPath();
   g.moveTo(158, 118); g.lineTo(158, 282); g.lineTo(292, 200); g.closePath(); g.fill();
 }));
@@ -1224,27 +1121,27 @@ specials.push(t => {
 /* ---------- SCENE 10: fitur flip 3D (24,10-27,05) ---------- */
 const fiturG = new THREE.Group(); scene.add(fiturG);
 kinetic(fiturG, 'Fitur lengkap di\ngenggamanmu.', 24.35, 26.8, 5.6);
-addFloaters(fiturG, 9);
 const featureCards = [];
 {
   const features = [
-    ['Lanjut\nmenonton', TEAL, (g) => { g.fillStyle = TEALD; g.beginPath(); g.moveTo(118, 84); g.lineTo(118, 196); g.lineTo(208, 140); g.closePath(); g.fill(); }],
+    ['Lanjut\nmenonton', TEAL, (g) => { g.fillStyle = '#7df0d4'; g.beginPath(); g.moveTo(118, 84); g.lineTo(118, 196); g.lineTo(208, 140); g.closePath(); g.fill(); }],
     ['Favorit', '#fda4af', (g) => { g.fillStyle = '#e11d48'; g.beginPath(); g.moveTo(150, 222); g.bezierCurveTo(62, 152, 76, 66, 126, 66); g.bezierCurveTo(144, 66, 150, 82, 150, 94); g.bezierCurveTo(150, 82, 156, 66, 174, 66); g.bezierCurveTo(224, 66, 238, 152, 150, 222); g.fill(); }],
-    ['Unduhan\noffline', GOLD, (g) => { g.fillStyle = '#3a2a05'; g.fillRect(132, 58, 36, 92); g.beginPath(); g.moveTo(92, 136); g.lineTo(208, 136); g.lineTo(150, 212); g.closePath(); g.fill(); g.fillRect(84, 228, 132, 18); }],
-    ['Ekstensi\npilihanmu', '#7dd3fc', (g) => { g.fillStyle = '#0c2a44'; rr(g, 78, 78, 66, 66, 14); g.fill(); rr(g, 158, 78, 66, 66, 14); g.fill(); rr(g, 78, 158, 66, 66, 14); g.fill(); g.fillStyle = TEAL; rr(g, 158, 158, 66, 66, 14); g.fill(); }],
-    ['Tema gelap\n& terang', MINT, (g) => { g.fillStyle = NAVY; g.beginPath(); g.arc(150, 140, 82, Math.PI / 2, Math.PI * 1.5); g.fill(); g.fillStyle = '#0a2e2a'; g.beginPath(); g.arc(150, 140, 82, -Math.PI / 2, Math.PI / 2); g.fill(); g.strokeStyle = '#0a2e2a'; g.lineWidth = 7; g.beginPath(); g.arc(150, 140, 82, 0, 7); g.stroke(); }],
+    ['Unduhan\noffline', GOLD, (g) => { g.fillStyle = '#fbbf24'; g.fillRect(132, 58, 36, 92); g.beginPath(); g.moveTo(92, 136); g.lineTo(208, 136); g.lineTo(150, 212); g.closePath(); g.fill(); g.fillRect(84, 228, 132, 18); }],
+    ['Ekstensi\npilihanmu', '#7dd3fc', (g) => { g.fillStyle = '#7dd3fc'; rr(g, 78, 78, 66, 66, 14); g.fill(); rr(g, 158, 78, 66, 66, 14); g.fill(); rr(g, 78, 158, 66, 66, 14); g.fill(); g.fillStyle = TEAL; rr(g, 158, 158, 66, 66, 14); g.fill(); }],
+    ['Tema gelap\n& terang', MINT, (g) => { g.fillStyle = '#e8f2fa'; g.beginPath(); g.arc(150, 140, 82, Math.PI / 2, Math.PI * 1.5); g.fill(); g.fillStyle = '#123a4a'; g.beginPath(); g.arc(150, 140, 82, -Math.PI / 2, Math.PI / 2); g.fill(); g.strokeStyle = '#7df0d4'; g.lineWidth = 7; g.beginPath(); g.arc(150, 140, 82, 0, 7); g.stroke(); }],
   ];
   features.forEach(([label, col, icon], i) => {
     const tex = canvasTex(480, 640, (g, w, h) => {
-      g.fillStyle = '#ffffff'; rr(g, 6, 6, w - 12, h - 12, 40); g.fill();
-      g.strokeStyle = col; g.lineWidth = 7; rr(g, 12, 12, w - 24, h - 24, 36); g.stroke();
+      raised(g, 10, 10, w - 20, h - 20, 46, 'rgba(46,70,102,.97)', 'rgba(13,26,44,.98)', .55);
+      g.strokeStyle = col; g.lineWidth = 6; rr(g, 22, 22, w - 44, h - 44, 38); g.stroke();
+      circBtn(g, w/2, 200, 118, false);
       g.save(); g.translate(90, 60); icon(g); g.restore();
-      g.fillStyle = '#14231d'; g.textAlign = 'center'; g.font = '800 60px system-ui, sans-serif';
+      g.fillStyle = '#f4f8fb'; g.textAlign = 'center'; g.font = '850 60px system-ui, sans-serif';
       label.split('\n').forEach((ln, j) => g.fillText(ln, w / 2, 470 + j * 72));
     });
     const backTex = canvasTex(480, 640, (g, w, h) => {
-      g.fillStyle = '#dff2e6'; rr(g, 6, 6, w - 12, h - 12, 40); g.fill();
-      g.strokeStyle = 'rgba(45,212,191,.55)'; g.lineWidth = 7; rr(g, 14, 14, w - 28, h - 28, 34); g.stroke();
+      raised(g, 10, 10, w - 20, h - 20, 46, 'rgba(20,60,54,.97)', 'rgba(8,28,34,.98)', .55);
+      g.strokeStyle = 'rgba(45,212,191,.6)'; g.lineWidth = 6; rr(g, 22, 22, w - 44, h - 44, 38); g.stroke();
       g.drawImage(iconImg, w / 2 - 95, h / 2 - 95, 190, 190);
     });
     const pivot = new THREE.Group();
@@ -1289,15 +1186,15 @@ const logoG = new THREE.Group(); scene.add(logoG);
 const logoPanel = panelMesh(canvasTex(900, 1600, (g, w, h) => {
   panelBase(g, w, h);
   g.drawImage(iconImg, w / 2 - 170, 190, 340, 340);
-  g.fillStyle = '#14231d'; g.textAlign = 'center';
-  g.font = '800 132px system-ui, sans-serif'; g.fillText('MoviRo', w / 2, 700);
-  g.fillStyle = '#5f7268'; g.font = '600 52px system-ui, sans-serif';
+  g.fillStyle = '#f4f8fb'; g.textAlign = 'center';
+  g.font = '850 136px system-ui, sans-serif'; g.fillText('MoviRo', w / 2, 700);
+  g.fillStyle = '#a9bfd2'; g.font = '650 52px system-ui, sans-serif';
   g.fillText('Satu layar,', w / 2, 800);
   g.fillText('semua tontonanmu.', w / 2, 868);
-  g.fillStyle = GREEN; rr(g, w / 2 - 170, 960, 340, 104, 52); g.fill();
+  accBtn(g, w / 2 - 170, 960, 340, 104, 52);
   g.fillStyle = '#ffffff'; g.font = '800 54px system-ui, sans-serif';
   g.fillText('Android', w / 2, 1030);
-  g.fillStyle = '#b45309'; g.font = '800 58px system-ui, sans-serif';
+  g.fillStyle = '#fbbf24'; g.font = '850 58px system-ui, sans-serif';
   g.fillText('Download sekarang', w / 2, 1170);
 }));
 logoG.add(logoPanel);
@@ -1317,8 +1214,8 @@ specials.push(t => {
 /* ---------- konektor morph: ikon cari ---------- */
 const searchIcon = plane(1.15, 1.15, canvasTex(300, 300, (g) => {
   g.clearRect(0, 0, 300, 300);
-  g.fillStyle = TEAL; g.beginPath(); g.arc(150, 150, 138, 0, 7); g.fill();
-  g.strokeStyle = TEALD; g.lineWidth = 26;
+  circBtn(g,150,150,138,true);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 26;
   g.beginPath(); g.arc(132, 132, 58, 0, 7); g.stroke();
   g.beginPath(); g.moveTo(176, 176); g.lineTo(232, 232); g.stroke();
 }));
@@ -1402,17 +1299,6 @@ function renderAt(t) {
     f.obj.material.opacity = clamp01(seg(t, f.inAt, f.inAt + .18)) * (1 - out);
     f.obj.scale.setScalar(Math.max(.001, (0.92 + .08 * inn) * (1 - .1 * out)));
     f.obj.position.y = f.baseY + .25 * (1 - inn) + .2 * out;
-  }
-  for (const f of floaters) {
-    const amp = .16 + (f.depth + 3.5) * .045;  // layer dekat bergerak lebih besar
-    f.m.position.x = f.base[0] + Math.sin(t * .55 + f.ph) * amp;
-    f.m.position.y = f.base[1] + Math.sin(t * .8 + f.ph * 1.3) * amp * .8;
-    f.m.rotation.y = (f.ph % 2 > 1 ? -.28 : .28) + Math.sin(t * .45 + f.ph) * .16;
-    f.m.rotation.z = Math.sin(t * .5 + f.ph) * .05;
-    const zs = 1 + Math.sin(t * .6 + f.ph) * .06;
-    f.m.scale.setScalar(zs);
-    f.sh.position.x = f.m.position.x + .25;
-    f.sh.material.opacity = .34 + .14 * Math.sin(t * .8 + f.ph * 1.3);
   }
   for (const fn of specials) fn(t);
   fadeDiv.style.opacity = String(1 - seg(t, 0, .55));

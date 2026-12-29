@@ -27,7 +27,7 @@ import * as THREE from 'three';
    Gerak AE: easing cubic-bezier(0.85,0,0.15,1) utama,
    (0.16,1,0.3,1) masuk elemen, transisi 0,4-0,6 dtk,
    morph objek penghubung, stagger ~0,08 dtk, overshoot <=4%.
-   Motion blur shutter 180: subframe accumulation 2 sampel
+   v14: tanpa motion blur, frame tajam
    berjarak 1/60 dtk selama jendela transisi (lihat seek). */
 const DURATION = 30;
 const clamp01 = x => Math.min(1, Math.max(0, x));
@@ -610,7 +610,7 @@ function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
   const tex = canvasTex(1300, 150 * lines.length + 40, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.textAlign = 'center';
-    g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 18; g.shadowOffsetY = 5;
+    g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 6; g.shadowOffsetY = 5;
     g.font = `800 ${size}px system-ui, sans-serif`;
     const maxW = Math.max(...lines.map(ln => g.measureText(ln).width));
     const fit = Math.min(1, 1220 / maxW);
@@ -623,7 +623,7 @@ function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
   return plane(width, width * (150 * lines.length + 40) / 1300, tex);
 }
 /* Teks kinetic di zona aman: tengah-kiri, di atas panel */
-function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
+function kinetic(parent, text, inAt, outAt, width = 5.4, y = 5.22) {
   /* v12 kinetic typography: per kata, stagger setengah beat 122 BPM,
      sebagian kata layer depan sebagian di belakang objek UI */
   const grp = new THREE.Group(); parent.add(grp);
@@ -634,22 +634,22 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
     let cx = PCX - width / 2;
     words.forEach(wd => {
       const ww = width * (wd.length + 1) / (total + 1);
-      const front = wi % 2 === 0;
+      const front = true;  // v14: semua kata di depan, tidak mengintip di belakang panel
       const wtex = canvasTex(640, 190, (g) => {
         g.clearRect(0, 0, 640, 190); g.textAlign = 'center';
-        g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 16; g.shadowOffsetY = 5;
+        g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 6; g.shadowOffsetY = 5;
         let fs = 132; g.font = `850 ${fs}px system-ui, sans-serif`; try{g.letterSpacing='-2px';}catch(e){}
         while (g.measureText(wd).width > 610 && fs > 40) { fs -= 8; g.font = `850 ${fs}px system-ui, sans-serif`; }
         g.fillStyle = wi % 3 === 2 ? '#5eead4' : '#fff6e8';
         g.fillText(wd, 320, 132);
       });
-      const m = plane(ww * 1.35, ww * 1.35 * 190 / 640, wtex);
-      const wy = y - li * .78;
-      m.position.set(cx + ww / 2, wy + (front ? 0 : .34), front ? 1.9 : -1.6);
+      const m = plane(ww * 1.18, ww * 1.18 * 190 / 640, wtex);
+      const wy = y - li * .64;
+      m.position.set(cx + ww / 2, wy, 2.2);
       m.rotation.y = front ? -.06 : .1;
       m.material.opacity = 0;
       grp.add(m);
-      fades.push({ obj: m, inAt: inAt + wi * .246, outAt, baseY: wy + (front ? 0 : .34) });
+      fades.push({ obj: m, inAt: inAt + wi * .246, outAt, baseY: wy });
       cx += ww; wi++;
     });
   });
@@ -892,7 +892,7 @@ specials.push(t => {
     f.material.opacity = .045 + i * .012 + .014 * Math.sin(t * .22 + i);
   });
 });
-const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.28, 3.9, 1.9);
+const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.28, 4.6, 3.15);
 diveText.position.x = 0.45;
 specials.push(t => {
   const closing = t > 28.4;
@@ -908,9 +908,9 @@ specials.push(t => {
   diveGlow.material.opacity = .18 * Math.sin(k * Math.PI);
   diveGlow.scale.setScalar(1 + 2.2 * k);
   /* HP mati dulu -> menyala saat ding notif 1,97 -> mati lagi di loop */
-  const phoneOn = seg(t, 1.97, 2.22) * (1 - seg(t, 29.35, 29.7));
+  const phoneOn = seg(t, 1.97, 2.22) * (1 - seg(t, 29.8, 29.98));
   phone.userData.screen.material.opacity =
-    phoneOn * (1 - .95 * seg(t, 4.7, 5.15)) + .95 * seg(t, 28.8, 29.3) * (1 - seg(t, 29.35, 29.7));
+    phoneOn * (1 - .95 * seg(t, 4.7, 5.15)) + .95 * seg(t, 29.5, 29.72) * (1 - seg(t, 29.8, 29.98));
   phone.userData.glow.material.opacity = .30 * phoneOn * (1 - seg(t, 4.7, 5.15));
   screenGlow.intensity = 26 * phoneOn * (t < 6 || t > 28.6 ? 1 : .25);
   const rk = seg(t, 29.55, 30.0);
@@ -946,14 +946,14 @@ specials.push(t => {
 const searchG = new THREE.Group(); scene.add(searchG);
 const searchPanel = panelMesh(cariTex);
 searchG.add(searchPanel);
-kinetic(searchG, 'Cari. Ketemu.', 12.75, 14.6, 4.6);
+kinetic(searchG, 'Cari. Ketemu.', 12.75, 14.55, 4.6, 4.95);
 const typedPlane = (() => {
   const c = document.createElement('canvas'); c.width = 900; c.height = 130;
   const g = c.getContext('2d');
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const m = plane(3.1, .45, tex);
   // sejajar kolom pencarian di tekstur (48..852, 168..264 dari 900x1600)
-  m.position.set(PCX - .05, PCY + PH / 2 - (228 / 1600) * PH, .22);
+  m.position.set(PCX - .05, 3.11, .22);
   searchG.add(m);
   const word = 'petualangan'; let last = '';
   specials.push(t => {
@@ -971,7 +971,7 @@ const resultPosters = [];
 for (let i = 0; i < 4; i++) {
   const col = i % 2, row = Math.floor(i / 2);
   const p = posterPlane(i + 3, 2.1, 2.94, i === 2 ? 'Pilihanmu' : null);
-  p.position.set(PCX - 1.22 + col * 2.44, .55 - row * 3.2, .25);
+  p.position.set(PCX - 1.22 + col * 2.44, 1.05 - row * 3.2, .25);
   p.scale.setScalar(.001);
   searchG.add(p);
   resultPosters.push(p);
@@ -981,16 +981,16 @@ specials.push(t => {
   // panel pencarian masuk: ikon cari morph (connector di bawah) +
   // panel scale dari titik ikon, tanpa geser samping
   const k = easeMain(seg(t, 9.52, 10.27));
-  searchPanel.scale.setScalar(lerp(.55, 1, k));
-  searchPanel.position.set(lerp(1.55, PCX, k), lerp(4.35, PCY, k), lerp(1.4, 0, k));
+  searchPanel.scale.set(lerp(.55, .95, k), lerp(.55, .84, k), 1);
+  searchPanel.position.set(lerp(1.55, PCX, k), lerp(4.35, .45, k), lerp(1.4, 0, k));
   searchPanel.material && 0;
   // poster pilihanmu: pop lalu membesar jadi backdrop detail
   const chosen = resultPosters[2];
   const popK = easeOutBack(seg(t, 12.50, 12.95));
   const morph = easeMain(seg(t, 14.9, 15.65));
-  chosen.scale.set(lerp(Math.max(.001, popK), 2.5, morph), lerp(Math.max(.001, popK), 1.12, morph), 1);
-  chosen.position.set(lerp(PCX - 1.22, PCX, morph), lerp(-2.65, 2.75, morph), lerp(.25, .6, morph));
-  chosen.material.opacity = 1 - seg(t, 15.55, 15.95);
+  chosen.scale.set(lerp(Math.max(.001, popK), 1.45, morph), lerp(Math.max(.001, popK), .92, morph), 1);
+  chosen.position.set(lerp(PCX - 1.22, PCX, morph), lerp(-2.15, 2.35, morph), lerp(.25, .6, morph));
+  chosen.material.opacity = 1 - seg(t, 15.3, 15.65);
 });
 
 /* ---------- SCENE 7: detail Glass Sheet (15,25-18,20) ---------- */
@@ -998,28 +998,7 @@ const detailG = new THREE.Group(); scene.add(detailG);
 const detailPanel = panelMesh(detailTex);
 detailG.add(detailPanel);
 kinetic(detailG, 'Detail rapi, episode\ntinggal pilih.', 16.1, 17.9, 5.6);
-const badgeAt = (draw, x, at) => {
-  const m = plane(1.05, 1.05, canvasTex(300, 300, draw));
-  m.position.set(x, -0.05, .8); m.material.opacity = 0; detailG.add(m);
-  pops.push({ obj: m, at, dur: .45, base: 1, fade: true });
-  specials.push(t => { m.material.opacity *= 1 - seg(t, 18.0, 18.45); });
-};
-badgeAt((g) => {
-  g.clearRect(0, 0, 300, 300);
-  g.fillStyle = TEAL; g.beginPath(); g.arc(150, 150, 138, 0, 7); g.fill();
-  g.fillStyle = '#e11d48'; g.beginPath();
-  g.moveTo(150, 232); g.bezierCurveTo(52, 158, 66, 66, 122, 66);
-  g.bezierCurveTo(142, 66, 150, 84, 150, 96);
-  g.bezierCurveTo(150, 84, 158, 66, 178, 66);
-  g.bezierCurveTo(234, 66, 248, 158, 150, 232); g.fill();
-}, 1.28, 16.55);
-badgeAt((g) => {
-  g.clearRect(0, 0, 300, 300);
-  g.fillStyle = GOLD; g.beginPath(); g.arc(150, 150, 138, 0, 7); g.fill();
-  g.fillStyle = '#fbbf24'; g.fillRect(132, 62, 36, 96);
-  g.beginPath(); g.moveTo(92, 140); g.lineTo(208, 140); g.lineTo(150, 216); g.closePath(); g.fill();
-  g.fillRect(84, 232, 132, 18);
-}, 1.72, 17.05);
+/* v14: badge melayang di tepi panel dihapus agar tidak bertumpuk */
 specials.push(t => {
   // Glass Sheet naik: panel detail masuk dari bawah-tengah (morph
   // poster jadi backdrop di atasnya), lalu keluar mengecil ke tombol
@@ -1134,8 +1113,8 @@ const featureCards = [];
     const tex = canvasTex(480, 640, (g, w, h) => {
       raised(g, 10, 10, w - 20, h - 20, 46, 'rgba(46,70,102,.97)', 'rgba(13,26,44,.98)', .55);
       g.strokeStyle = col; g.lineWidth = 6; rr(g, 22, 22, w - 44, h - 44, 38); g.stroke();
-      circBtn(g, w/2, 200, 118, false);
-      g.save(); g.translate(90, 60); icon(g); g.restore();
+      circBtn(g, w/2, 185, 102, false);
+      g.save(); g.translate(120, 65); g.scale(.8, .8); icon(g); g.restore();
       g.fillStyle = '#f4f8fb'; g.textAlign = 'center'; g.font = '850 60px system-ui, sans-serif';
       label.split('\n').forEach((ln, j) => g.fillText(ln, w / 2, 470 + j * 72));
     });
@@ -1166,14 +1145,15 @@ specials.push(t => {
     // menggantikannya; kartu lama flip keluar. Hanya kartu aktif +
     // berikutnya yang terlihat (di dalam satu scene fitur).
     const out = easeMain(seg(t, flipAt + 0.492, flipAt + 0.492 + .48));
-    pivot.visible = t >= flipAt - .01 && t < flipAt + 1.05;
+    pivot.visible = t >= flipAt - .01 && t < flipAt + .92;
     pivot.rotation.y = lerp(-Math.PI / 2, 0, k) + out * Math.PI / 2;
     pivot.scale.setScalar(lerp(.8, 1, k) * (1 - .25 * out));
+    pivot.position.x = PCX + (1 - k) * 1.6 - out * 1.6;
     pivot.position.y = .1 + Math.sin(t * 1.7 + i) * .04;
     // kartu menyatu ke logo di akhir
-    const merge = easeMain(seg(t, 26.85, 27.3));
+    const merge = easeMain(seg(t, 26.7, 27.05));
     if (i === featureCards.length - 1 && merge > 0) {
-      pivot.visible = t < 27.35;
+      pivot.visible = t < 27.08;
       pivot.scale.setScalar(lerp(1, .3, merge));
       pivot.position.y = lerp(.1, 2.4, merge);
       pivot.rotation.y = merge * Math.PI;
@@ -1181,34 +1161,122 @@ specials.push(t => {
   });
 });
 
-/* ---------- SCENE 11: logo + CTA, zoom-out ke meja (27,05-30) ---------- */
-const logoG = new THREE.Group(); scene.add(logoG);
-const logoPanel = panelMesh(canvasTex(900, 1600, (g, w, h) => {
-  panelBase(g, w, h);
-  g.drawImage(iconImg, w / 2 - 170, 190, 340, 340);
-  g.fillStyle = '#f4f8fb'; g.textAlign = 'center';
-  g.font = '850 136px system-ui, sans-serif'; g.fillText('MoviRo', w / 2, 700);
-  g.fillStyle = '#a9bfd2'; g.font = '650 52px system-ui, sans-serif';
-  g.fillText('Satu layar,', w / 2, 800);
-  g.fillText('semua tontonanmu.', w / 2, 868);
-  accBtn(g, w / 2 - 170, 960, 340, 104, 52);
-  g.fillStyle = '#ffffff'; g.font = '800 54px system-ui, sans-serif';
-  g.fillText('Android', w / 2, 1030);
-  g.fillStyle = '#fbbf24'; g.font = '850 58px system-ui, sans-serif';
-  g.fillText('Download sekarang', w / 2, 1170);
+/* ---------- SCENE 11: splash screen MoviRo ASLI (27,15-29,7) ----------
+   Sesuai SplashScreen.kt aplikasi: kucing joyful melambai memegang
+   disc play (aset ikon asli), spring masuk + bobbing + tilt, glow
+   rings mengembang, sparkle empat titik, huruf MoviRo muncul
+   satu-satu, tagline "Teman nontonmu sudah siap!", titik loading
+   memantul, lalu CTA Android di bawahnya terpisah rapi. */
+const splashG = new THREE.Group(); scene.add(splashG);
+const splashCat = plane(4.6, 4.6, canvasTex(720, 720, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  const halo = g.createRadialGradient(360, 360, 60, 360, 360, 350);
+  halo.addColorStop(0, 'rgba(125,211,252,.34)');
+  halo.addColorStop(.72, 'rgba(45,212,191,.12)');
+  halo.addColorStop(1, 'rgba(45,212,191,0)');
+  g.fillStyle = halo; g.beginPath(); g.arc(360, 360, 350, 0, 7); g.fill();
+  g.drawImage(iconImg, 70, 70, 580, 580);
 }));
-logoG.add(logoPanel);
+splashCat.position.set(PCX, 2.15, .3);
+const splashShadow = contactShadow(3.4, .55, .55);
+splashShadow.position.set(PCX, -.28, .1);
+splashG.add(splashShadow, splashCat);
+const splashRings = [];
+for (let i = 0; i < 2; i++) {
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.97, 1.0, 72),
+    new THREE.MeshBasicMaterial({ color: i ? 0xfbbf24 : 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.set(PCX, 2.15, .12);
+  splashG.add(ring); splashRings.push(ring);
+}
+const sparkleTex = canvasTex(160, 160, (g) => {
+  g.clearRect(0, 0, 160, 160);
+  const star = (cx, cy, r, col) => {
+    g.fillStyle = col; g.beginPath();
+    g.moveTo(cx, cy - r);
+    g.quadraticCurveTo(cx + r * .22, cy - r * .22, cx + r, cy);
+    g.quadraticCurveTo(cx + r * .22, cy + r * .22, cx, cy + r);
+    g.quadraticCurveTo(cx - r * .22, cy + r * .22, cx - r, cy);
+    g.quadraticCurveTo(cx - r * .22, cy - r * .22, cx, cy - r);
+    g.fill();
+  };
+  star(80, 80, 72, '#fde68a');
+});
+const splashSparkles = [];
+[[-2.85, 3.9, .5, 0], [1.85, 4.25, .42, .22], [2.15, 2.3, .55, .45],
+ [-3.05, 1.9, .4, .63], [-2.2, 4.6, .34, .8], [1.6, .55, .38, .35],
+ [-2.6, .35, .44, .55]].forEach(([x, y, sz, ph]) => {
+  const m = plane(sz, sz, sparkleTex);
+  m.position.set(x, y, .45); m.material.opacity = 0;
+  splashG.add(m); splashSparkles.push({ m, ph });
+});
+const splashLetters = [];
+'MoviRo'.split('').forEach((ch, i) => {
+  const m = textPlane(ch, .78, { size: 150 });
+  m.position.set(PCX - 1.95 + i * .78, -1.05, .4);
+  m.material.opacity = 0;
+  splashG.add(m); splashLetters.push(m);
+});
+const splashTag = textPlane('Teman nontonmu sudah siap!', 5.2, { color: '#cfe3f2', size: 64 });
+splashTag.position.set(PCX, -1.95, .4); splashTag.material.opacity = 0;
+splashG.add(splashTag);
+const splashDots = [];
+['#7dd3fc', '#fbbf24', '#5eead4'].forEach((col, i) => {
+  const m = plane(.3, .3, canvasTex(120, 120, (g) => {
+    g.clearRect(0, 0, 120, 120); g.fillStyle = col;
+    g.beginPath(); g.arc(60, 60, 42, 0, 7); g.fill();
+  }));
+  m.position.set(PCX - .55 + i * .55, -2.75, .4);
+  splashG.add(m); splashDots.push(m);
+});
+const splashCta = plane(3.6, .95, canvasTex(900, 238, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  accBtn(g, 230, 18, 440, 92, 46);
+  g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = '800 52px system-ui, sans-serif';
+  g.fillText('Android', w / 2, 80);
+  g.fillStyle = '#fbbf24'; g.font = '850 56px system-ui, sans-serif';
+  g.fillText('Download sekarang', w / 2, 198);
+}));
+splashCta.position.set(PCX, -3.85, .4); splashCta.material.opacity = 0;
+splashG.add(splashCta);
 specials.push(t => {
-  const k = easeMain(seg(t, 26.8, 27.45));
-  logoPanel.scale.setScalar(lerp(.55, 1, k));
-  logoPanel.position.set(PCX, lerp(1.6, PCY, k), 0);
-  // zoom-out langsung ke meja: logo mengecil ke arah HP
-  const out = easeMain(seg(t, 28.5, 29.2));
-  if (out > 0) {
-    logoPanel.scale.setScalar(lerp(1, .18, out));
-    logoPanel.position.set(lerp(PCX, 1.15, out), lerp(PCY, -1.2, out), lerp(0, 2.4, out));
-    logoPanel.rotation.x = lerp(0, -1.1, out);
-  }
+  const lt = t - 27.15;                       // waktu lokal splash
+  const enter = easeOutBack(seg(lt, 0, .85)); // spring masuk
+  const bob = Math.sin(lt * 2.6) * .09;
+  const out = easeMain(seg(t, 29.35, 29.7));  // keluar ke meja loop
+  splashCat.scale.setScalar(Math.max(.001, (.55 + .45 * enter) * (1 - .85 * out)));
+  splashCat.position.y = 2.15 - (1 - enter) * .8 + bob - out * 3.2;
+  splashCat.position.x = PCX + out * 1.7;
+  splashCat.rotation.z = (1 - enter) * -.12 + Math.sin(lt * 2.6) * .028;
+  splashCat.material.opacity = clamp01(enter * 1.6) * (1 - out);
+  splashShadow.material.opacity = .5 * clamp01(enter) * (1 - out);
+  splashShadow.scale.x = 1 - bob * .8;
+  splashRings.forEach((ring, i) => {
+    const ph = ((lt * .45 + i * .5) % 1 + 1) % 1;
+    ring.scale.setScalar(1.15 + ph * 1.5);
+    ring.material.opacity = (1 - ph) * .32 * clamp01(enter) * (1 - out);
+  });
+  splashSparkles.forEach(({ m, ph }) => {
+    const wave = .5 + .5 * Math.sin(((lt * .5 + ph) % 1) * Math.PI * 2);
+    m.material.opacity = wave * clamp01(enter) * (1 - out);
+    m.scale.setScalar(.55 + .45 * wave);
+    m.rotation.z = lt * .6 + ph * 6;
+  });
+  splashLetters.forEach((m, i) => {
+    const k = easeMain(seg(lt, .45 + i * .11, .95 + i * .11));
+    m.material.opacity = k * (1 - out);
+    m.position.y = -1.05 - (1 - k) * .38 - out * 2.6;
+    m.scale.setScalar(.6 + .4 * k);
+  });
+  const tagK = easeMain(seg(lt, 1.05, 1.45));
+  splashTag.material.opacity = tagK * (1 - out);
+  splashTag.position.y = -1.95 - (1 - tagK) * .18 - out * 2.6;
+  splashDots.forEach((m, i) => {
+    m.position.y = -2.75 + Math.abs(Math.sin(lt * 3.4 - i * .55)) * .17 - out * 2.6;
+    m.material.opacity = tagK * (1 - out);
+  });
+  const ctaK = easeMain(seg(lt, 1.35, 1.75));
+  splashCta.material.opacity = ctaK * (1 - out);
+  splashCta.position.y = -3.85 - (1 - ctaK) * .2 - out * 2.6;
 });
 
 /* ---------- konektor morph: ikon cari ---------- */
@@ -1232,13 +1300,13 @@ specials.push(t => {
 /* ---------- aturan layer: jendela visible per scene ----------
    Transisi 0,5 dtk berpusat di batas scene; maks 2 scene aktif. */
 const WINDOWS = [
-  [deskG, [[0, 5.17], [28.8, 30.01]]],
-  [berandaG, [[4.67, 10.09], [20.9, 24.12]]],   // latar mini player: sudah pernah muncul
-  [searchG, [[9.59, 15.52]]],
-  [detailG, [[15.02, 18.45]]],
-  [playerG, [[18.0, 24.12]]],
-  [fiturG, [[24.12, 27.35]]],
-  [logoG, [[26.85, 29.12]]],
+  [deskG, [[0, 5.1], [29.5, 30.01]]],
+  [berandaG, [[4.7, 9.9], [21.9, 24.05]]],   // latar mini player: sudah pernah muncul
+  [searchG, [[9.8, 15.35]]],
+  [detailG, [[15.15, 18.35]]],
+  [playerG, [[18.15, 24.05]]],
+  [fiturG, [[24.05, 27.1]]],
+  [splashG, [[27.15, 29.7]]],
 ];
 function applyVisibility(t) {
   for (const [grp, wins] of WINDOWS)
@@ -1261,8 +1329,8 @@ const KEYS = [
   [22.60, [-0.2, .5, 15.2], [PCX, 0, 0], -2, 46],     // zoom-out mini player
   [24.10, [-0.2, .6, 14.0], [PCX, .1, 0], 2, 48],      // fitur flip
   [27.05, [-0.2, .7, 13.8], [PCX, .3, 0], -1, 48],     // logo
-  [28.60, [-0.2, .7, 14.0], [PCX, .2, 0], 1, 48],      // logo settle
-  [29.40, [-1.8, 1.9, 13.2], [-0.7, -0.9, 0], -2, 48], // zoom-out ke meja
+  [28.80, [-0.2, .7, 14.0], [PCX, .2, 0], 1, 48],      // splash settle
+  [29.65, [-1.8, 1.9, 13.2], [-0.7, -0.9, 0], -2, 48], // zoom-out ke meja
   [30.00, [-2.6, 2.0, 13.8], [-0.9, -0.9, 0], -3, 48], // loop ke frame awal
 ];
 function cameraAt(t) {
@@ -1305,30 +1373,15 @@ function renderAt(t) {
   renderer.render(scene, camera);
 }
 
-/* Motion blur shutter 180: selama jendela transisi, seek merender
-   2 subframe berjarak 1/60 dtk (setara exposure 180° di 30 fps)
-   dan mengompositnya rata-rata. Di luar transisi 1 sampel. */
-const TRANSITIONS = [4.92, 9.84, 15.25, 18.20, 18.9, 21.9, 24.10, 25.08, 26.06, 27.05, 28.82];
+/* v14 FINAL: motion blur DIHAPUS total atas arahan Aza.
+   Satu sampel tajam per frame; kemulusan dari easing di 30 fps. */
 function seek(t) {
   preview = false;
-  const near = TRANSITIONS.some(b => Math.abs(t - b) < .55) || (t > 2.95 && t < 5.2);
+  renderAt(t);
   compCtx.globalAlpha = 1;
+  compCtx.filter = 'none';
   compCtx.clearRect(0, 0, 1080, 1920);
-  if (near) {
-    for (const dt of [-1 / 60, -1 / 180, 1 / 180, 1 / 60]) {
-      renderAt(Math.min(DURATION, Math.max(0, t + dt)));
-      compCtx.globalAlpha = .25;
-      compCtx.drawImage(renderer.domElement, 0, 0);
-    }
-  } else {
-    renderAt(t);
-    compCtx.globalAlpha = 1;
-    // rack focus pembuka: blur menurun 0-1,2 dtk
-    compCtx.filter = t < 1.2 ? `blur(${((1.2 - t) * 5).toFixed(1)}px)` : 'none';
-    compCtx.drawImage(renderer.domElement, 0, 0);
-    compCtx.filter = 'none';
-  }
-  compCtx.globalAlpha = 1;
+  compCtx.drawImage(renderer.domElement, 0, 0);
 }
 
 let preview = true;

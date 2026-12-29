@@ -31,7 +31,7 @@ const url = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await chromium.launch({ args: [
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   '--disable-dev-shm-usage', '--no-sandbox'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 page.on('pageerror', e => { console.error('PAGE ERROR', e.message); process.exitCode = 1; });
 await page.goto(url);
 await page.waitForFunction(() => window.__ready === true, null, { timeout: 60000 });
@@ -57,11 +57,11 @@ if (stillsArg >= 0) {
   execFileSync('ffmpeg', ['-y', '-framerate', String(FPS), '-i', 'out/frames/f%04d.jpg',
     '-t', String(DURATION), '-an',
     '-c:v', 'libx264', '-preset', 'slow', '-crf', '20',
-    '-maxrate', '3500k', '-bufsize', '7000k', '-pix_fmt', 'yuv420p',
+    '-maxrate', '6000k', '-bufsize', '12000k', '-pix_fmt', 'yuv420p',
     '-r', String(FPS), '-movflags', '+faststart', out], { stdio: 'inherit' });
   // contact sheet QC 1 fps (30 frame, tile 6x5)
   execFileSync('ffmpeg', ['-y', '-i', out,
-    '-vf', 'fps=1,scale=320:180,tile=6x5:margin=4:padding=4',
+    '-vf', 'fps=1,scale=216:384,tile=6x5:margin=4:padding=4',
     '-frames:v', '1', 'out/contact.jpg'], { stdio: 'inherit' });
   if (!existsSync(out)) throw new Error('mp4 tidak terbentuk');
   await rm('out/frames', { recursive: true, force: true });

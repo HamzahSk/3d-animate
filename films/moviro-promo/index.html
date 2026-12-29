@@ -623,7 +623,7 @@ function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
   return plane(width, width * (150 * lines.length + 40) / 1300, tex);
 }
 /* Teks kinetic di zona aman: tengah-kiri, di atas panel */
-function kinetic(parent, text, inAt, outAt, width = 5.4, y = 5.22) {
+function kinetic(parent, text, inAt, outAt, width = 5.0, y = 5.02) {
   /* v12 kinetic typography: per kata, stagger setengah beat 122 BPM,
      sebagian kata layer depan sebagian di belakang objek UI */
   const grp = new THREE.Group(); parent.add(grp);
@@ -643,7 +643,7 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 5.22) {
         g.fillStyle = wi % 3 === 2 ? '#5eead4' : '#fff6e8';
         g.fillText(wd, 320, 132);
       });
-      const m = plane(ww * 1.18, ww * 1.18 * 190 / 640, wtex);
+      const m = plane(ww * .96, ww * .96 * 190 / 640, wtex);
       const wy = y - li * .64;
       m.position.set(cx + ww / 2, wy, 2.2);
       m.rotation.y = front ? -.06 : .1;
@@ -892,7 +892,7 @@ specials.push(t => {
     f.material.opacity = .045 + i * .012 + .014 * Math.sin(t * .22 + i);
   });
 });
-const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.28, 4.6, 3.15);
+const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.05, 4.4, 2.95);
 diveText.position.x = 0.45;
 specials.push(t => {
   const closing = t > 28.4;
@@ -929,7 +929,7 @@ specials.push(t => {
   bottomNav.material.opacity = seg(t, 5.0, 5.5);
   bottomNav.visible = t > 4.95;
 });
-kinetic(berandaG, 'Semua tontonanmu,\nsatu tempat.', 5.6, 7.1, 5.6);
+kinetic(berandaG, 'Semua tontonanmu,\nsatu tempat.', 5.6, 7.1, 5.0);
 specials.push(t => {
   // portal zoom: panel membesar dari ukuran layar HP ke penuh
   const k = easeMain(seg(t, 4.6, 5.35));
@@ -997,7 +997,7 @@ specials.push(t => {
 const detailG = new THREE.Group(); scene.add(detailG);
 const detailPanel = panelMesh(detailTex);
 detailG.add(detailPanel);
-kinetic(detailG, 'Detail rapi, episode\ntinggal pilih.', 16.1, 17.9, 5.6);
+kinetic(detailG, 'Detail rapi, episode\ntinggal pilih.', 16.1, 17.9, 5.0);
 /* v14: badge melayang di tepi panel dihapus agar tidak bertumpuk */
 specials.push(t => {
   // Glass Sheet naik: panel detail masuk dari bawah-tengah (morph
@@ -1028,7 +1028,7 @@ const fsPanel = new THREE.Group();
   fsPanel.visible = false;
   playerG.add(fsPanel);
 }
-kinetic(playerG, 'Putar, lalu\nkecilkan.', 19.1, 21.2, 4.8);
+kinetic(playerG, 'Putar, lalu\nkecilkan.', 19.1, 21.2, 4.4);
 const miniPopup = plane(3.35, 1.95, canvasTex(880, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   g.shadowColor = 'rgba(10,30,22,.45)'; g.shadowBlur = 34; g.shadowOffsetY = 14;
@@ -1099,7 +1099,7 @@ specials.push(t => {
 
 /* ---------- SCENE 10: fitur flip 3D (24,10-27,05) ---------- */
 const fiturG = new THREE.Group(); scene.add(fiturG);
-kinetic(fiturG, 'Fitur lengkap di\ngenggamanmu.', 24.35, 26.8, 5.6);
+kinetic(fiturG, 'Fitur lengkap di\ngenggamanmu.', 24.35, 26.8, 5.0);
 const featureCards = [];
 {
   const features = [
@@ -1148,7 +1148,7 @@ specials.push(t => {
     pivot.visible = t >= flipAt - .01 && t < flipAt + .92;
     pivot.rotation.y = lerp(-Math.PI / 2, 0, k) + out * Math.PI / 2;
     pivot.scale.setScalar(lerp(.8, 1, k) * (1 - .25 * out));
-    pivot.position.x = PCX + (1 - k) * 1.6 - out * 1.6;
+    pivot.position.x = PCX + (1 - k) * 2.7 - out * 2.7;
     pivot.position.y = .1 + Math.sin(t * 1.7 + i) * .04;
     // kartu menyatu ke logo di akhir
     const merge = easeMain(seg(t, 26.7, 27.05));
@@ -1168,6 +1168,8 @@ specials.push(t => {
    satu-satu, tagline "Teman nontonmu sudah siap!", titik loading
    memantul, lalu CTA Android di bawahnya terpisah rapi. */
 const splashG = new THREE.Group(); scene.add(splashG);
+const splashCatImg = new Image();
+await new Promise((res, rej) => { splashCatImg.onload = res; splashCatImg.onerror = rej; splashCatImg.src = 'assets/splash-cat.png'; });
 const splashCat = plane(4.6, 4.6, canvasTex(720, 720, (g, w, h) => {
   g.clearRect(0, 0, w, h);
   const halo = g.createRadialGradient(360, 360, 60, 360, 360, 350);
@@ -1175,9 +1177,9 @@ const splashCat = plane(4.6, 4.6, canvasTex(720, 720, (g, w, h) => {
   halo.addColorStop(.72, 'rgba(45,212,191,.12)');
   halo.addColorStop(1, 'rgba(45,212,191,0)');
   g.fillStyle = halo; g.beginPath(); g.arc(360, 360, 350, 0, 7); g.fill();
-  g.drawImage(iconImg, 70, 70, 580, 580);
+  g.drawImage(splashCatImg, 45, 45, 630, 630);
 }));
-splashCat.position.set(PCX, 2.15, .3);
+splashCat.position.set(PCX, 1.95, .3);
 const splashShadow = contactShadow(3.4, .55, .55);
 splashShadow.position.set(PCX, -.28, .1);
 splashG.add(splashShadow, splashCat);
@@ -1185,7 +1187,7 @@ const splashRings = [];
 for (let i = 0; i < 2; i++) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(.97, 1.0, 72),
     new THREE.MeshBasicMaterial({ color: i ? 0xfbbf24 : 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-  ring.position.set(PCX, 2.15, .12);
+  ring.position.set(PCX, 1.95, .12);
   splashG.add(ring); splashRings.push(ring);
 }
 const sparkleTex = canvasTex(160, 160, (g) => {
@@ -1211,8 +1213,13 @@ const splashSparkles = [];
 });
 const splashLetters = [];
 'MoviRo'.split('').forEach((ch, i) => {
-  const m = textPlane(ch, .78, { size: 150 });
-  m.position.set(PCX - 1.95 + i * .78, -1.05, .4);
+  const m = plane(.8, .95, canvasTex(240, 285, (g) => {
+    g.clearRect(0, 0, 240, 285); g.textAlign = 'center';
+    g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = 6; g.shadowOffsetY = 4;
+    g.font = '850 190px system-ui, sans-serif'; g.fillStyle = '#f4f8fb';
+    g.fillText(ch, 120, 205);
+  }));
+  m.position.set(PCX - 2.0 + i * .8, -0.95, .4);
   m.material.opacity = 0;
   splashG.add(m); splashLetters.push(m);
 });
@@ -1244,7 +1251,7 @@ specials.push(t => {
   const bob = Math.sin(lt * 2.6) * .09;
   const out = easeMain(seg(t, 29.35, 29.7));  // keluar ke meja loop
   splashCat.scale.setScalar(Math.max(.001, (.55 + .45 * enter) * (1 - .85 * out)));
-  splashCat.position.y = 2.15 - (1 - enter) * .8 + bob - out * 3.2;
+  splashCat.position.y = 1.95 - (1 - enter) * .8 + bob - out * 3.2;
   splashCat.position.x = PCX + out * 1.7;
   splashCat.rotation.z = (1 - enter) * -.12 + Math.sin(lt * 2.6) * .028;
   splashCat.material.opacity = clamp01(enter * 1.6) * (1 - out);
@@ -1264,7 +1271,7 @@ specials.push(t => {
   splashLetters.forEach((m, i) => {
     const k = easeMain(seg(lt, .45 + i * .11, .95 + i * .11));
     m.material.opacity = k * (1 - out);
-    m.position.y = -1.05 - (1 - k) * .38 - out * 2.6;
+    m.position.y = -0.95 - (1 - k) * .38 - out * 2.6;
     m.scale.setScalar(.6 + .4 * k);
   });
   const tagK = easeMain(seg(lt, 1.05, 1.45));

@@ -708,7 +708,7 @@ function panelMesh(tex) {
   shadow.position.set(.38, -.42, -.34);
   const glow = softGlow(PW + 3.8, PH + 3.8, 0xffc98f, .24);
   glow.position.set(-.3, .3, -.5);
-  const face = plane(PW, PH, tex, { color: 0xb9bdc6 });  // v11 panel diredupkan menyatu malam face.position.z = .1;
+  const face = plane(PW, PH, tex, { color: 0xb9bdc6 }); face.position.z = .1;  // panel diredupkan malam
   grp.add(glow, shadow, frame, face);
   grp.position.set(PCX, PCY, 0);
   return grp;
@@ -910,8 +910,8 @@ catParts.cat.position.set(-2.15, -2.18, .05);
 catParts.cat.rotation.y = .5;
 catParts.cat.scale.setScalar(1.62);  // kucing lebih besar dari HP
 deskG.add(catParts.cat);
-const notif = plane(3.15, .86, notifTex);
-notif.position.set(1.62, -.18, .7); notif.rotation.x = -.42;  // v11 tak menimpa kucing/HP
+const notif = plane(2.9, .79, notifTex);
+notif.position.set(1.32, -.18, .7); notif.rotation.x = -.42;  // v11 tak menimpa kucing/HP
 notif.material.opacity = 0; deskG.add(notif);
 pops.push({ obj: notif, at: 1.97, dur: .45, base: 1, fade: true });
 const diveGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 5.4),
@@ -1143,14 +1143,14 @@ specials.push(t => {
   playerPanel.visible = rot < .98 && rotOut === 0;
   fsPanel.visible = rot > .02 && rotOut < .98;
   fsPanel.rotation.z = lerp(-Math.PI / 2, 0, rot) + rotOut * Math.PI / 2;
-  fsPanel.scale.setScalar(lerp(.52, 1, rot) * (1 - .62 * rotOut));
-  fsPanel.position.set(lerp(-.3, .62, rotOut), lerp(.35, -2.35, rotOut), lerp(.4, 1.7, rotOut));
+  fsPanel.scale.setScalar(lerp(.5, .96, rot) * (1 - .62 * rotOut));
+  fsPanel.position.set(lerp(-.45, .62, rotOut), lerp(.35, -2.35, rotOut), lerp(.4, 1.7, rotOut));
   // tombol Putar melebar jadi tombol play besar, ditekan, memudar
   const press = Math.sin(seg(t, 18.55, 19.1) * Math.PI);
   playBtn.position.set(PCX, 1.15, .9);
   playBtn.scale.setScalar(lerp(.45, 1, easeMain(seg(t, 18.0, 18.7))) * (1 - .14 * press));
-  playBtn.material.opacity = seg(t, 18.0, 18.25) * (1 - seg(t, 19.3, 19.9));
-  playBtn.visible = t > 17.95 && t < 20.0;
+  playBtn.material.opacity = seg(t, 18.0, 18.25) * (1 - seg(t, 18.65, 19.15));
+  playBtn.visible = t > 17.95 && t < 19.25;
   // mini player: landscape berputar balik portrait + mengecil (di atas),
   // lalu popup mini player muncul di kanan-bawah zona aman
   const mp = easeOutBack(seg(t, 21.95, 22.45));

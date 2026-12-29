@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/index.html`;
 
-const browser = await chromium.launch({ args: [
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: [
   '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
   '--disable-dev-shm-usage', '--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });

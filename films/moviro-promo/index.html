@@ -69,6 +69,29 @@ comp.width = 1080; comp.height = 1920; comp.id = 'composite';
 stage.insertBefore(comp, document.getElementById('vignette'));
 const compCtx = comp.getContext('2d');
 
+/* ---------- compositing sinematik: bloom lembut, light leak transisi,
+   film grain halus. Tanpa motion blur (dihapus atas arahan Aza). ---------- */
+const baseCv = document.createElement('canvas'); baseCv.width = 1080; baseCv.height = 1920;
+const baseCtx = baseCv.getContext('2d');
+const SMALL_W = 216, SMALL_H = 384;               // bloom dihitung di resolusi kecil -> lembut & murah
+const bloomCv = document.createElement('canvas'); bloomCv.width = SMALL_W; bloomCv.height = SMALL_H;
+const bloomCtx = bloomCv.getContext('2d');
+const grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = 256;
+{
+  const gg = grainCv.getContext('2d');
+  const id = gg.createImageData(256, 256);
+  for (let p = 0, i = 0; p < id.data.length; p += 4, i++) {
+    const v = hash(i * 0.37 + 11) * 255;
+    id.data[p] = id.data[p + 1] = id.data[p + 2] = v; id.data[p + 3] = 255;
+  }
+  gg.putImageData(id, 0, 0);
+}
+/* titik tengah transisi antar-scene: light leak hangat hanya di sekitarnya */
+const TRANSITIONS = [4.7, 9.8, 15.15, 18.15, 21.9, 24.05, 27.15, 29.5];
+function nearTransition(t, half = 0.5) {
+  let m = 0; for (const c of TRANSITIONS) m = Math.max(m, 1 - Math.abs(t - c) / half); return clamp01(m);
+}
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070f);
 scene.fog = new THREE.Fog(0x0d1830, 15, 40);  // v11 fog tipis kebiruan
@@ -87,6 +110,10 @@ const tealGlow = new THREE.PointLight(0x2dd4bf, 14, 22, 1.8);
 tealGlow.position.set(3, 2, 6); scene.add(tealGlow);
 const warmGlow = new THREE.PointLight(0xffa050, 90, 30, 1.9);
 warmGlow.position.set(-6.5, 4.5, 5); scene.add(warmGlow);
+/* rim light biru-hangat dari belakang kanan: siluet kucing hitam jadi
+   terpisah dari latar, bulunya terlihat berkilau tipis */
+const rimLight = new THREE.DirectionalLight(0xbfd9ff, 1.1);
+rimLight.position.set(6, 5, -5); scene.add(rimLight);
 const nightFill = new THREE.DirectionalLight(0x4a6aa8, 0.35);
 nightFill.position.set(8, 3, 6); scene.add(nightFill);
 const screenGlow = new THREE.PointLight(0xbfd9ff, 0, 12, 1.8);
@@ -1385,10 +1412,38 @@ function renderAt(t) {
 function seek(t) {
   preview = false;
   renderAt(t);
+  // 1) base: hasil render 3D
+  baseCtx.clearRect(0, 0, 1080, 1920);
+  baseCtx.drawImage(renderer.domElement, 0, 0);
+  // 2) bloom lembut: downscale + blur kecil, ditambahkan dengan screen
+  bloomCtx.clearRect(0, 0, SMALL_W, SMALL_H);
+  bloomCtx.filter = 'blur(3px)';
+  bloomCtx.drawImage(baseCv, 0, 0, SMALL_W, SMALL_H);
+  bloomCtx.filter = 'none';
+  compCtx.globalCompositeOperation = 'source-over';
   compCtx.globalAlpha = 1;
-  compCtx.filter = 'none';
   compCtx.clearRect(0, 0, 1080, 1920);
-  compCtx.drawImage(renderer.domElement, 0, 0);
+  compCtx.drawImage(baseCv, 0, 0);
+  compCtx.globalCompositeOperation = 'screen';
+  compCtx.globalAlpha = .32;
+  compCtx.drawImage(bloomCv, 0, 0, 1080, 1920);
+  // 3) light leak hangat saat transisi antar-scene
+  const leak = nearTransition(t, .5) * .2;
+  if (leak > .001) {
+    const lg = compCtx.createRadialGradient(1080 * .2, 1920 * .3, 60, 1080 * .2, 1920 * .3, 1100);
+    lg.addColorStop(0, 'rgba(255,170,90,1)'); lg.addColorStop(.5, 'rgba(255,120,60,.35)');
+    lg.addColorStop(1, 'rgba(255,120,60,0)');
+    compCtx.globalAlpha = leak;
+    compCtx.fillStyle = lg; compCtx.fillRect(0, 0, 1080, 1920);
+  }
+  // 4) film grain halus, offset deterministik per frame
+  const gx = (Math.floor(t * 30) * 37) % 256, gy = (Math.floor(t * 30) * 91) % 256;
+  compCtx.globalCompositeOperation = 'overlay';
+  compCtx.globalAlpha = .07;
+  for (let y = -gy; y < 1920; y += 256) for (let x = -gx; x < 1080; x += 256)
+    compCtx.drawImage(grainCv, x, y);
+  compCtx.globalCompositeOperation = 'source-over';
+  compCtx.globalAlpha = 1;
 }
 
 let preview = true;

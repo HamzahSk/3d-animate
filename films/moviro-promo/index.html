@@ -702,13 +702,21 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
     words.forEach(wd => {
       const ww = width * (wd.length + 1) / (total + 1);
       const front = wi % 2 === 0;
-      const m = textPlane(wd, ww * 1.06, { size: 118, color: wi % 3 === 2 ? '#5eead4' : '#fff6e8' });
+      const wtex = canvasTex(640, 190, (g) => {
+        g.clearRect(0, 0, 640, 190); g.textAlign = 'center';
+        g.shadowColor = 'rgba(0,0,0,.8)'; g.shadowBlur = 16; g.shadowOffsetY = 5;
+        let fs = 128; g.font = `800 ${fs}px system-ui, sans-serif`;
+        while (g.measureText(wd).width > 610 && fs > 40) { fs -= 8; g.font = `800 ${fs}px system-ui, sans-serif`; }
+        g.fillStyle = wi % 3 === 2 ? '#5eead4' : '#fff6e8';
+        g.fillText(wd, 320, 132);
+      });
+      const m = plane(ww * 1.35, ww * 1.35 * 190 / 640, wtex);
       const wy = y - li * .78;
-      m.position.set(cx + ww / 2, wy, front ? 1.9 : -1.6);
+      m.position.set(cx + ww / 2, wy + (front ? 0 : .34), front ? 1.9 : -1.6);
       m.rotation.y = front ? -.06 : .1;
       m.material.opacity = 0;
       grp.add(m);
-      fades.push({ obj: m, inAt: inAt + wi * .246, outAt, baseY: wy });
+      fades.push({ obj: m, inAt: inAt + wi * .246, outAt, baseY: wy + (front ? 0 : .34) });
       cx += ww; wi++;
     });
   });
@@ -734,8 +742,8 @@ function addFloaters(parent, seed) {
     chipPlane('Episode 9', 1.8), posterPlane(seed + 4, .95, 1.33),
   ];
   const spots = [
-    [-3.55, 2.6, -2.6], [3.15, 1.4, 1.8], [-3.3, -1.2, 2.2],
-    [3.35, 3.6, -3.2], [3.2, -2.9, 1.2], [-3.6, -3.4, -1.8],
+    [-3.05, 2.6, -2.6], [2.75, 1.4, 1.8], [-2.95, -1.2, 2.2],
+    [2.9, 3.6, -3.2], [2.8, -2.9, 1.2], [-3.1, -3.4, -1.8],
   ];
   items.forEach((m, i) => {
     m.position.set(...spots[i]);

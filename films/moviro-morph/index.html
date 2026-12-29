@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>MoviRo Morph Promo 30s — Three.js Portrait 9:16</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #05070f;
+    overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  #stage {
+    position: relative;
+    width: 1080px;
+    height: 1920px;
+    background: #05070f;
+  }
+  canvas { display: block; }
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  #vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 30% 34%, rgba(255, 178, 96, 0.13) 0%, transparent 48%, rgba(3, 5, 12, 0.62) 100%);
+  }
+  #fade {
+    position: absolute;
+    inset: 0;
+    background: #05070f;
+    pointer-events: none;
+    opacity: 1;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage">
+  <canvas id="hud" width="1080" height="1920"></canvas>
+  <div id="vignette"></div>
+  <div id="fade"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================================
+   MoviRo Morph Promo — 30s Portrait (1080x1920, 122 BPM grid)
+   - Strict layer rule: unrevealed scenes visible = false, max 2 active.
+   - True 3D morph transitions + procedural textures + night desk lighting.
+   - TikTok safe zone: top 150px, bottom 400px, right 140px clear.
+   ============================================================================ */
+
+const DURATION = 30;
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const lerp = (a, b, x) => a + (b - a) * x;
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const hash = i => {
+  const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+function cubicBezier(x1, y1, x2, y2) {
+  return x => {
+    x = clamp01(x);
+    let lo = 0, hi = 1, u = x;
+    for (let i = 0; i < 24; i++) {
+      const v = 1 - u;
+      const bx = 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u;
+      if (Math.abs(bx - x) < 1e-5) break;
+      if (bx < x) lo = u; else hi = u;
+      u = (lo + hi) / 2;
+    }
+    const v = 1 - u;
+    return 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u;
+  };
+}
+
+const easeMain = cubicBezier(0.85, 0, 0.15, 1);
+const easeIn = cubicBezier(0.16, 1, 0.3, 1);
+const easeOutBack = x => {
+  const c = 0.42;
+  x = clamp01(x);
+  const u = x - 1;
+  return 1 + (c + 1) * u * u * u + c * u * u;
+};
+
+/* ---------- Asset loading ---------- */
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`Failed to load ${src}`));
+    img.src = src;
+  });
+}
+
+const [iconImg, splashCatImg] = await Promise.all([
+  loadImage('./assets/moviro-icon.png'),
+  loadImage('./assets/splash-cat.png'),
+]);
+
+/* ---------- Renderer & Scene ---------- */
+const stage = document.getElementById('stage');
+const hudCanvas = document.getElementById('hud');
+const hud = hudCanvas.getContext('2d');
+const fadeEl = document.getElementById('fade');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1080, 1920, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070f);
+scene.fog = new THREE.Fog(0x091124, 16, 42);
+
+const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.05, 120);
+
+/* Night Lighting: off-frame warm bedside lamp (2700K) from top-left,
+   cool night fill from right, teal rim light, dynamic phone screen glow */
+scene.add(new THREE.HemisphereLight(0x28385c, 0x070910, 0.52));
+
+const lampKey = new THREE.DirectionalLight(0xffb46b, 3.0);
+lampKey.position.set(-7.5, 11.5, 8.5);
+lampKey.castShadow = true;
+lampKey.shadow.mapSize.set(2048, 2048);
+lampKey.shadow.camera.left = -8;
+lampKey.shadow.camera.right = 8;
+lampKey.shadow.camera.top = 10;
+lampKey.shadow.camera.bottom = -8;
+lampKey.shadow.bias = -0.0005;
+scene.add(lampKey);
+
+const warmGlow = new THREE.PointLight(0xff9f48, 85, 28, 1.9);
+warmGlow.position.set(-6.5, 4.8, 5.2);
+scene.add(warmGlow);
+
+const nightFill = new THREE.DirectionalLight(0x4b6ba8, 0.36);
+nightFill.position.set(8, 3, 6);
+scene.add(nightFill);
+
+const tealRim = new THREE.PointLight(0x2dd4bf, 12, 22, 1.8);
+tealRim.position.set(3.2, 2.2, 6.2);
+scene.add(tealRim);
+
+const screenGlow = new THREE.PointLight(0xbbe6da, 0, 11, 1.8);
+screenGlow.position.set(1.1, 0.5, 1.5);
+scene.add(screenGlow);
+
+/* ---------- Procedural Texture Helpers ---------- */
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function makeWoodTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 1024;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#4e3322';
+  ctx.fillRect(0, 0, 1024, 1024);
+  for (let y = 0; y < 1024; y += 3) {
+    const n = Math.sin(y * 0.045) * 10 + (hash(y) - 0.5) * 12;
+    ctx.fillStyle = `rgba(${56 + n}, ${35 + n * 0.6}, ${22 + n * 0.4}, 0.35)`;
+    ctx.fillRect(0, y, 1024, 3);
+  }
+  for (let i = 0; i < 40; i++) {
+    ctx.strokeStyle = `rgba(30, 18, 10, ${0.12 + hash(i) * 0.14})`;
+    ctx.lineWidth = 1 + hash(i + 9) * 2.5;
+    ctx.beginPath();
+    const y0 = hash(i + 20) * 1024;
+    ctx.moveTo(0, y0);
+    ctx.bezierCurveTo(340, y0 + (hash(i + 30) - 0.5) * 36, 680, y0 + (hash(i + 40) - 0.5) * 36, 1024, y0);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeTabbyTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#151821';
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 18; i++) {
+    const y = i * 29;
+    ctx.fillStyle = 'rgba(7, 8, 13, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(256, y, 260, 10 + hash(i) * 5, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 1400; i++) {
+    const x = hash(i * 3) * 512;
+    const y = hash(i * 3 + 1) * 512;
+    ctx.fillStyle = hash(i * 3 + 2) > 0.5 ? 'rgba(42,48,66,0.22)' : 'rgba(5,6,10,0.3)';
+    ctx.fillRect(x, y, 2, 5);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeContactShadowTex() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
+  g.addColorStop(0.55, 'rgba(0, 0, 0, 0.35)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+function drawAbstractPoster(ctx, x, y, w, h, seed, title, sub) {
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, 14);
+  ctx.clip();
+  const palettes = [
+    ['#0f293a', '#0a6b52', '#2dd4bf'],
+    ['#1e1b3a', '#5b3a70', '#f59e0b'],
+    ['#132a26', '#1e5b4f', '#ffd588'],
+    ['#1a2438', '#29486b', '#60a5fa'],
+    ['#2a1829', '#702b47', '#fb7185'],
+    ['#172933', '#0e7490', '#38bdf8'],
+  ];
+  const pal = palettes[seed % palettes.length];
+  const g = ctx.createLinearGradient(x, y, x + w, y + h);
+  g.addColorStop(0, pal[0]);
+  g.addColorStop(0.55, pal[1]);
+  g.addColorStop(1, '#080e17');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+
+  // Abstract geometric art
+  ctx.fillStyle = pal[2];
+  ctx.globalAlpha = 0.28;
+  ctx.beginPath();
+  ctx.arc(x + w * (0.3 + 0.4 * hash(seed)), y + h * 0.34, w * 0.34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.18;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h * 0.72);
+  ctx.lineTo(x + w * 0.55, y + h * 0.42);
+  ctx.lineTo(x + w, y + h * 0.65);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Bottom scrim for readable title
+  const sg = ctx.createLinearGradient(x, y + h * 0.52, x, y + h);
+  sg.addColorStop(0, 'rgba(8,14,23,0)');
+  sg.addColorStop(1, 'rgba(8,14,23,0.92)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(x, y + h * 0.52, w, h * 0.48);
+
+  if (title) {
+    ctx.fillStyle = '#f1f5fa';
+    ctx.font = `700 ${Math.round(w * 0.11)}px Inter, sans-serif`;
+    ctx.fillText(title, x + 12, y + h - 24);
+  }
+  if (sub) {
+    ctx.fillStyle = '#a5dbce';
+    ctx.font = `600 ${Math.round(w * 0.08)}px Inter, sans-serif`;
+    ctx.fillText(sub, x + 12, y + h - 9);
+  }
+  ctx.restore();
+}
+
+/* ---------- Morphable 3D Plane Helper ----------
+   Creates a subdivided plane with a morph target that bends/curves
+   or expands smoothly during 3D morph transitions. */
+function makeMorphPlane(w, h, tex, curvedTarget = false) {
+  const geo = new THREE.PlaneGeometry(w, h, 16, 24);
+  const pos = geo.attributes.position;
+  const morphPos = new Float32Array(pos.array.length);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const nx = x / (w * 0.5);
+    const ny = y / (h * 0.5);
+    if (curvedTarget) {
+      // Morph target: cylindrical/petal wrap + scale pulse
+      morphPos[i * 3] = x * 0.85;
+      morphPos[i * 3 + 1] = y * 0.85;
+      morphPos[i * 3 + 2] = -0.55 * (1 - nx * nx) + 0.2 * (1 - ny * ny);
+    } else {
+      morphPos[i * 3] = x * 1.12;
+      morphPos[i * 3 + 1] = y * 0.65;
+      morphPos[i * 3 + 2] = 0.25 * Math.cos(nx * Math.PI * 0.5);
+    }
+  }
+  geo.morphAttributes.position = [new THREE.BufferAttribute(morphPos, 3)];
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.42,
+    metalness: 0.04,
+    emissive: new THREE.Color(0x0b1614),
+    emissiveMap: tex,
+    emissiveIntensity: 0.42,
+    transparent: true,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+/* ============================================================================
+   SCENE 1 & 2: Night Desk, Stylized Black Tabby Cat (larger than phone), Phone
+   ============================================================================ */
+const deskGroup = new THREE.Group();
+scene.add(deskGroup);
+
+const woodTex = makeWoodTexture();
+const shadowTex = makeContactShadowTex();
+const tabbyTex = makeTabbyTexture();
+
+// Wide wooden desk
+const deskGeo = new THREE.BoxGeometry(18, 0.45, 11);
+const deskMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.05 });
+const desk = new THREE.Mesh(deskGeo, deskMat);
+desk.position.set(0, -0.225, 0);
+desk.receiveShadow = true;
+deskGroup.add(desk);
+
+// Dark matte wall behind desk
+const wall = new THREE.Mesh(
+  new THREE.PlaneGeometry(24, 14),
+  new THREE.MeshStandardMaterial({ color: 0x0b111e, roughness: 0.92 })
+);
+wall.position.set(0, 6.2, -5.2);
+wall.receiveShadow = true;
+deskGroup.add(wall);
+
+// Stylized Black Tabby Cat (1.7x phone length, sitting on left-center)
+const catGroup = new THREE.Group();
+catGroup.position.set(-1.35, 0, -0.45);
+catGroup.rotation.y = 0.38;
+deskGroup.add(catGroup);
+
+const catShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.2, 2.8),
+  new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.88, depthWrite: false })
+);
+catShadow.rotation.x = -Math.PI / 2;
+catShadow.position.set(0.18, 0.012, 0.15);
+catGroup.add(catShadow);
+
+const furMat = new THREE.MeshStandardMaterial({
+  map: tabbyTex,
+  roughness: 0.82,
+  metalness: 0.04,
+});
+const pinkMat = new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.65 });
+
+const body = new THREE.Mesh(new THREE.SphereGeometry(0.88, 32, 24), furMat);
+body.scale.set(0.95, 1.18, 1.12);
+body.position.set(0, 0.95, 0);
+body.castShadow = true;
+catGroup.add(body);
+
+const chest = new THREE.Mesh(new THREE.SphereGeometry(0.62, 24, 20), furMat);
+chest.scale.set(0.9, 1.0, 0.85);
+chest.position.set(0, 1.38, 0.42);
+chest.castShadow = true;
+catGroup.add(chest);
+
+const headGroup = new THREE.Group();
+headGroup.position.set(0, 2.02, 0.48);
+catGroup.add(headGroup);
+
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.58, 28, 24), furMat);
+head.scale.set(1.06, 0.95, 0.98);
+head.castShadow = true;
+headGroup.add(head);
+
+// Ears + pink inner ear
+for (const s of [-1, 1]) {
+  const ear = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 16), furMat);
+  ear.position.set(s * 0.34, 0.48, -0.02);
+  ear.rotation.z = -s * 0.28;
+  ear.castShadow = true;
+  headGroup.add(ear);
+
+  const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 12), pinkMat);
+  innerEar.position.set(s * 0.34, 0.45, 0.07);
+  innerEar.rotation.z = -s * 0.28;
+  headGroup.add(innerEar);
+}
+
+// Heterochromia glossy eyes (orange left, teal right)
+const eyeL = new THREE.Mesh(
+  new THREE.SphereGeometry(0.085, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x552a00, roughness: 0.12, metalness: 0.1 })
+);
+eyeL.position.set(-0.21, 0.06, 0.50);
+headGroup.add(eyeL);
+
+const eyeR = new THREE.Mesh(
+  new THREE.SphereGeometry(0.085, 16, 16),
+  new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0a4a42, roughness: 0.12, metalness: 0.1 })
+);
+eyeR.position.set(0.21, 0.06, 0.50);
+headGroup.add(eyeR);
+
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), pinkMat);
+nose.position.set(0, -0.08, 0.55);
+headGroup.add(nose);
+
+// Grooming / tapping right paw
+const pawGroup = new THREE.Group();
+pawGroup.position.set(0.45, 0.55, 0.65);
+catGroup.add(pawGroup);
+const pawArm = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.68, 16), furMat);
+pawArm.position.set(0, -0.22, 0.12);
+pawArm.rotation.x = 0.55;
+pawArm.castShadow = true;
+pawGroup.add(pawArm);
+
+// Tail
+const tailCurve = new THREE.CatmullRomCurve3([
+  new THREE.Vector3(0, 0.28, -0.78),
+  new THREE.Vector3(-0.48, 0.20, -1.05),
+  new THREE.Vector3(-0.85, 0.35, -0.62),
+  new THREE.Vector3(-0.72, 0.62, -0.22),
+]);
+const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 24, 0.11, 12, false), furMat);
+tail.castShadow = true;
+catGroup.add(tail);
+
+// Phone on Desk (smaller than cat: 1.05 x 2.15)
+const phoneGroup = new THREE.Group();
+phoneGroup.position.set(1.05, 0.06, 0.55);
+phoneGroup.rotation.y = -0.22;
+deskGroup.add(phoneGroup);
+
+const phoneShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.45, 2.55),
+  new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.9, depthWrite: false })
+);
+phoneShadow.rotation.x = -Math.PI / 2;
+phoneShadow.position.set(0.06, -0.048, 0.05);
+phoneGroup.add(phoneShadow);
+
+const phoneBody = new THREE.Mesh(
+  new THREE.BoxGeometry(1.08, 0.09, 2.22),
+  new THREE.MeshStandardMaterial({ color: 0x1b2230, metalness: 0.78, roughness: 0.32 })
+);
+phoneBody.castShadow = true;
+phoneBody.receiveShadow = true;
+phoneGroup.add(phoneBody);
+
+// Phone Screen Canvas (OFF -> Lockscreen + MoviRo Notification)
+const phoneScreenCanvas = document.createElement('canvas');
+phoneScreenCanvas.width = 540;
+phoneScreenCanvas.height = 1120;
+const pCtx = phoneScreenCanvas.getContext('2d');
+const phoneScreenTex = new THREE.CanvasTexture(phoneScreenCanvas);
+phoneScreenTex.colorSpace = THREE.SRGBColorSpace;
+
+const phoneScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.98, 2.08),
+  new THREE.MeshStandardMaterial({
+    map: phoneScreenTex,
+    roughness: 0.15,
+    metalness: 0.08,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: phoneScreenTex,
+    emissiveIntensity: 0,
+  })
+);
+phoneScreen.rotation.x = -Math.PI / 2;
+phoneScreen.position.y = 0.047;
+phoneGroup.add(phoneScreen);
+
+function drawPhoneScreen(wakeAmt, notifPop) {
+  pCtx.fillStyle = '#05070c';
+  pCtx.fillRect(0, 0, 540, 1120);
+
+  if (wakeAmt > 0.01) {
+    pCtx.save();
+    pCtx.globalAlpha = wakeAmt;
+    const bg = pCtx.createLinearGradient(0, 0, 0, 1120);
+    bg.addColorStop(0, '#0a1628');
+    bg.addColorStop(0.55, '#0c272e');
+    bg.addColorStop(1, '#07101d');
+    pCtx.fillStyle = bg;
+    pCtx.fillRect(0, 0, 540, 1120);
+
+    // Punch-hole camera
+    pCtx.fillStyle = '#030508';
+    pCtx.beginPath();
+    pCtx.arc(270, 32, 11, 0, Math.PI * 2);
+    pCtx.fill();
+
+    // Clock
+    pCtx.fillStyle = '#f1f5fa';
+    pCtx.textAlign = 'center';
+    pCtx.font = '800 108px Inter, sans-serif';
+    pCtx.fillText('20:11', 270, 230);
+    pCtx.fillStyle = '#a5dbce';
+    pCtx.font = '600 26px Inter, sans-serif';
+    pCtx.fillText('Selasa, 29 Desember', 270, 278);
+
+    // Notification card pop-in
+    if (notifPop > 0.01) {
+      const ny = lerp(420, 360, notifPop);
+      pCtx.save();
+      pCtx.globalAlpha = wakeAmt * clamp01(notifPop);
+      pCtx.fillStyle = 'rgba(243, 248, 243, 0.96)';
+      roundRectPath(pCtx, 34, ny, 472, 152, 26);
+      pCtx.fill();
+
+      // MoviRo Icon
+      pCtx.drawImage(iconImg, 54, ny + 32, 84, 84);
+      pCtx.textAlign = 'left';
+      pCtx.fillStyle = '#0a6b52';
+      pCtx.font = '800 24px Inter, sans-serif';
+      pCtx.fillText('MoviRo', 156, ny + 62);
+      pCtx.fillStyle = '#18231d';
+      pCtx.font = '600 23px Inter, sans-serif';
+      pCtx.fillText('Episode baru siap ditonton!', 156, ny + 98);
+      pCtx.fillStyle = '#45584b';
+      pCtx.font = '500 19px Inter, sans-serif';
+      pCtx.fillText('Ketuk untuk buka Beranda', 156, ny + 128);
+      pCtx.restore();
+    }
+    pCtx.restore();
+  }
+
+  // Bezel border
+  pCtx.strokeStyle = '#070a10';
+  pCtx.lineWidth = 14;
+  roundRectPath(pCtx, 7, 7, 526, 1106, 46);
+  pCtx.stroke();
+  phoneScreenTex.needsUpdate = true;
+}
+
+/* ============================================================================
+   UI LAYER SCENES (Scenes 3–11) — Strict visibility & 3D Morph Transitions
+   ============================================================================ */
+const PW = 5.2, PH = 9.2;
+// Safe-zone shifted slightly left-up so bottom 400px & right 140px stay clean for TikTok
+const PANEL_X = -0.32, PANEL_Y = 0.15;
+
+/* --- Scene 3 & 4: Beranda (Light Mint Layout from Freepi-Agent) --- */
+const homeGroup = new THREE.Group();
+homeGroup.visible = false;
+scene.add(homeGroup);
+
+const homeCanvas = document.createElement('canvas');
+homeCanvas.width = 720; homeCanvas.height = 1280;
+const hCtx = homeCanvas.getContext('2d');
+const homeTex = new THREE.CanvasTexture(homeCanvas);
+homeTex.colorSpace = THREE.SRGBColorSpace;
+const homeMesh = makeMorphPlane(PW, PH, homeTex, true);
+homeMesh.position.set(PANEL_X, PANEL_Y, 0);
+homeGroup.add(homeMesh);
+
+function drawBeranda(scrollPx, searchPulse, miniPlayerAmt, miniTitle) {
+  hCtx.fillStyle = '#f3f8f3';
+  hCtx.fillRect(0, 0, 720, 1280);
+
+  hCtx.save();
+  hCtx.translate(0, -scrollPx);
+
+  // Header pill
+  hCtx.fillStyle = '#ffffff';
+  roundRectPath(hCtx, 28, 36, 664, 78, 39);
+  hCtx.fill();
+  hCtx.drawImage(iconImg, 44, 51, 48, 48);
+  hCtx.fillStyle = '#18231d';
+  hCtx.font = '800 30px Inter, sans-serif';
+  hCtx.fillText('MoviRo', 104, 86);
+
+  // Language chip MUL
+  hCtx.fillStyle = '#e7f0e8';
+  roundRectPath(hCtx, 510, 52, 80, 44, 22);
+  hCtx.fill();
+  hCtx.fillStyle = '#0a6b52';
+  hCtx.font = '700 20px Inter, sans-serif';
+  hCtx.fillText('MUL', 528, 81);
+
+  // Green search button (morphs/pulses before Search scene)
+  const sp = 1 + searchPulse * 0.14;
+  hCtx.save();
+  hCtx.translate(642, 75);
+  hCtx.scale(sp, sp);
+  hCtx.fillStyle = '#0a6b52';
+  hCtx.beginPath();
+  hCtx.arc(0, 0, 26, 0, Math.PI * 2);
+  hCtx.fill();
+  hCtx.strokeStyle = '#ffffff';
+  hCtx.lineWidth = 3.5;
+  hCtx.beginPath();
+  hCtx.arc(-3, -3, 9, 0, Math.PI * 2);
+  hCtx.stroke();
+  hCtx.beginPath();
+  hCtx.moveTo(4, 4);
+  hCtx.lineTo(11, 11);
+  hCtx.stroke();
+  hCtx.restore();
+
+  // Source chips
+  const sources = ['✓ Sumber A', 'Sumber B', 'Sumber C', 'Sumber D'];
+  let cx = 28;
+  sources.forEach((s, idx) => {
+    const w = idx === 0 ? 168 : 136;
+    hCtx.fillStyle = idx === 0 ? '#0a6b52' : '#e7f0e8';
+    roundRectPath(hCtx, cx, 134, w, 46, 23);
+    hCtx.fill();
+    hCtx.fillStyle = idx === 0 ? '#ffffff' : '#18231d';
+    hCtx.font = '700 21px Inter, sans-serif';
+    hCtx.fillText(s, cx + 18, 164);
+    cx += w + 12;
+  });
+
+  // Hero card: PILIHAN UTAMA
+  drawAbstractPoster(hCtx, 28, 200, 664, 340, 0, '', '');
+  hCtx.fillStyle = 'rgba(10, 107, 82, 0.92)';
+  roundRectPath(hCtx, 52, 224, 196, 36, 18);
+  hCtx.fill();
+  hCtx.fillStyle = '#ffffff';
+  hCtx.font = '800 18px Inter, sans-serif';
+  hCtx.fillText('PILIHAN UTAMA', 70, 248);
+
+  hCtx.fillStyle = '#ffffff';
+  hCtx.font = '800 36px Inter, sans-serif';
+  hCtx.fillText('Senja di Kota', 52, 430);
+  hCtx.fillStyle = '#c3ecd7';
+  hCtx.font = '500 21px Inter, sans-serif';
+  hCtx.fillText('Drama • Misteri • 2026', 52, 464);
+
+  hCtx.fillStyle = '#0a6b52';
+  roundRectPath(hCtx, 52, 480, 178, 44, 22);
+  hCtx.fill();
+  hCtx.fillStyle = '#ffffff';
+  hCtx.font = '700 21px Inter, sans-serif';
+  hCtx.fillText('Lihat detail', 78, 509);
+
+  // Category chips
+  const cats = ['Semua', 'Anime', 'Film', 'Drama', 'Dokumenter'];
+  let kx = 28;
+  cats.forEach((cat, i) => {
+    const cw = cat.length * 14 + 38;
+    hCtx.fillStyle = i === 0 ? '#18231d' : '#dfeae1';
+    roundRectPath(hCtx, kx, 562, cw, 42, 21);
+    hCtx.fill();
+    hCtx.fillStyle = i === 0 ? '#ffffff' : '#18231d';
+    hCtx.font = '600 19px Inter, sans-serif';
+    hCtx.fillText(cat, kx + 19, 589);
+    kx += cw + 10;
+  });
+
+  // Bento: Lanjut menonton + Trending
+  hCtx.fillStyle = '#ffffff';
+  roundRectPath(hCtx, 28, 624, 322, 210, 24);
+  hCtx.fill();
+  hCtx.fillStyle = '#18231d';
+  hCtx.font = '800 24px Inter, sans-serif';
+  hCtx.fillText('Lanjut menonton', 48, 666);
+  drawAbstractPoster(hCtx, 48, 684, 108, 128, 2, '', '');
+  hCtx.fillStyle = '#18231d';
+  hCtx.font = '700 21px Inter, sans-serif';
+  hCtx.fillText('Jejak Cahaya', 170, 718);
+  hCtx.fillStyle = '#45584b';
+  hCtx.font = '600 18px Inter, sans-serif';
+  hCtx.fillText('11% ditonton', 170, 748);
+  hCtx.fillStyle = '#e7f0e8';
+  roundRectPath(hCtx, 170, 766, 154, 10, 5);
+  hCtx.fill();
+  hCtx.fillStyle = '#f59e0b';
+  roundRectPath(hCtx, 170, 766, 48, 10, 5);
+  hCtx.fill();
+
+  hCtx.fillStyle = '#c3ecd7';
+  roundRectPath(hCtx, 370, 624, 322, 210, 24);
+  hCtx.fill();
+  hCtx.fillStyle = '#073c2a';
+  hCtx.font = '800 24px Inter, sans-serif';
+  hCtx.fillText('Trending', 392, 666);
+  drawAbstractPoster(hCtx, 392, 684, 130, 128, 1, 'Langit Biru', '★ 8.9');
+  drawAbstractPoster(hCtx, 536, 684, 134, 128, 4, 'Gema Malam', '★ 8.6');
+
+  // Section 3-column posters
+  hCtx.fillStyle = '#18231d';
+  hCtx.font = '800 26px Inter, sans-serif';
+  hCtx.fillText('Rilisan terbaru', 28, 880);
+  hCtx.fillStyle = '#0a6b52';
+  hCtx.font = '700 20px Inter, sans-serif';
+  hCtx.fillText('Lihat semua', 580, 880);
+
+  const titles = ['Awan Perak', 'Lembah Sunyi', 'Komet Utara', 'Batas Waktu', 'Nada Hujan', 'Sisi Lain'];
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 3; c++) {
+      const idx = r * 3 + c;
+      drawAbstractPoster(hCtx, 28 + c * 226, 904 + r * 310, 212, 288, idx + 1, titles[idx], 'Sumber A');
+    }
+  }
+  hCtx.restore();
+
+  // Floating Bottom Nav Pill
+  hCtx.fillStyle = 'rgba(252, 254, 250, 0.96)';
+  roundRectPath(hCtx, 48, 1170, 624, 82, 41);
+  hCtx.fill();
+  hCtx.strokeStyle = '#d5e3d9';
+  hCtx.lineWidth = 2;
+  hCtx.stroke();
+
+  const navs = ['Beranda', 'Favorit', 'Unduhan', 'Pengaturan'];
+  navs.forEach((n, i) => {
+    const nx = 126 + i * 156;
+    if (i === 0) {
+      hCtx.fillStyle = '#c3ecd7';
+      roundRectPath(hCtx, nx - 58, 1184, 116, 54, 27);
+      hCtx.fill();
+    }
+    hCtx.textAlign = 'center';
+    hCtx.fillStyle = i === 0 ? '#073c2a' : '#45584b';
+    hCtx.font = i === 0 ? '800 20px Inter, sans-serif' : '600 20px Inter, sans-serif';
+    hCtx.fillText(n, nx, 1218);
+  });
+  hCtx.textAlign = 'left';
+
+  // Mini Player Popup (Scene 9)
+  if (miniPlayerAmt > 0.01) {
+    hCtx.save();
+    hCtx.globalAlpha = clamp01(miniPlayerAmt);
+    const mw = lerp(680, 340, miniPlayerAmt);
+    const mh = lerp(380, 192, miniPlayerAmt);
+    const mx = lerp(20, 352, miniPlayerAmt);
+    const my = lerp(300, 956, miniPlayerAmt);
+    hCtx.fillStyle = '#0a101b';
+    roundRectPath(hCtx, mx, my, mw, mh, 24);
+    hCtx.fill();
+    drawAbstractPoster(hCtx, mx + 10, my + 10, mw - 20, mh - 58, 0, miniTitle || 'Senja di Kota', '');
+    hCtx.fillStyle = '#e8eff8';
+    hCtx.font = '700 18px Inter, sans-serif';
+    hCtx.fillText('Ep. 9 • Sedang diputar', mx + 16, my + mh - 18);
+    hCtx.fillStyle = '#2dd4bf';
+    hCtx.fillText('⏸  ⛶  ✕', mx + mw - 96, my + mh - 18);
+    hCtx.restore();
+  }
+
+  homeTex.needsUpdate = true;
+}
+
+/* --- Scene 5 & 6: Morph Search Icon -> Search Bar + Staggered Results --- */
+const searchGroup = new THREE.Group();
+searchGroup.visible = false;
+scene.add(searchGroup);
+
+const searchCanvas = document.createElement('canvas');
+searchCanvas.width = 720; searchCanvas.height = 1280;
+const sCtx = searchCanvas.getContext('2d');
+const searchTex = new THREE.CanvasTexture(searchCanvas);
+searchTex.colorSpace = THREE.SRGBColorSpace;
+const searchMesh = makeMorphPlane(PW, PH, searchTex, false);
+searchMesh.position.set(PANEL_X, PANEL_Y, 0);
+searchGroup.add(searchMesh);
+
+function drawSearch(morphBarAmt, queryStr, popProgress) {
+  sCtx.fillStyle = '#f3f8f3';
+  sCtx.fillRect(0, 0, 720, 1280);
+
+  // Morphing search bar: starts as small green pill on right, expands across top
+  const barW = lerp(64, 664, morphBarAmt);
+  const barX = lerp(628, 28, morphBarAmt);
+  sCtx.fillStyle = morphBarAmt < 0.35 ? '#0a6b52' : '#ffffff';
+  roundRectPath(sCtx, barX, 46, barW, 74, 37);
+  sCtx.fill();
+  sCtx.strokeStyle = '#0a6b52';
+  sCtx.lineWidth = 3;
+  sCtx.stroke();
+
+  if (morphBarAmt > 0.35) {
+    sCtx.fillStyle = '#0a6b52';
+    sCtx.font = '700 22px Inter, sans-serif';
+    sCtx.fillText('🔍', 52, 91);
+    sCtx.fillStyle = '#18231d';
+    sCtx.font = '700 26px Inter, sans-serif';
+    sCtx.fillText(queryStr + (queryStr.length < 13 ? '|' : ''), 98, 92);
+  }
+
+  // Source filter chip
+  sCtx.fillStyle = '#c3ecd7';
+  roundRectPath(sCtx, 28, 140, 210, 42, 21);
+  sCtx.fill();
+  sCtx.fillStyle = '#073c2a';
+  sCtx.font = '700 20px Inter, sans-serif';
+  sCtx.fillText('Sumber A • 4 hasil', 48, 168);
+
+  // 4 staggered poster results
+  const results = [
+    { t: 'Senja di Kota', s: '9 Ep • 2026', seed: 0 },
+    { t: 'Senja Merah', s: '12 Ep • 2025', seed: 1 },
+    { t: 'Kota Cahaya', s: 'Film • 2024', seed: 3 },
+    { t: 'Di Balik Senja', s: '6 Ep • 2026', seed: 5 },
+  ];
+  results.forEach((item, i) => {
+    const p = clamp01((popProgress - i * 0.16) / 0.35);
+    if (p <= 0.01) return;
+    const sc = easeOutBack(p);
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const cx = 190 + col * 340;
+    const cy = 390 + row * 420;
+    sCtx.save();
+    sCtx.globalAlpha = clamp01(p * 1.4);
+    sCtx.translate(cx, cy);
+    sCtx.scale(sc, sc);
+    drawAbstractPoster(sCtx, -152, -188, 304, 376, item.seed, item.t, item.s);
+    if (i === 0 && popProgress > 0.8) {
+      sCtx.strokeStyle = '#2dd4bf';
+      sCtx.lineWidth = 6;
+      roundRectPath(sCtx, -152, -188, 304, 376, 14);
+      sCtx.stroke();
+    }
+    sCtx.restore();
+  });
+
+  searchTex.needsUpdate = true;
+}
+
+/* --- Scene 7: Detail + Glass Sheet --- */
+const detailGroup = new THREE.Group();
+detailGroup.visible = false;
+scene.add(detailGroup);
+
+const detailCanvas = document.createElement('canvas');
+detailCanvas.width = 720; detailCanvas.height = 1280;
+const dCtx = detailCanvas.getContext('2d');
+const detailTex = new THREE.CanvasTexture(detailCanvas);
+detailTex.colorSpace = THREE.SRGBColorSpace;
+const detailMesh = makeMorphPlane(PW, PH, detailTex, true);
+detailMesh.position.set(PANEL_X, PANEL_Y, 0);
+detailGroup.add(detailMesh);
+
+function drawDetail(sheetLift, selectedEp, playMorphAmt) {
+  dCtx.fillStyle = '#0a101b';
+  dCtx.fillRect(0, 0, 720, 1280);
+
+  // Top dark player backdrop
+  drawAbstractPoster(dCtx, 0, 0, 720, 410, 0, '', '');
+  dCtx.fillStyle = 'rgba(10, 16, 27, 0.45)';
+  dCtx.fillRect(0, 0, 720, 410);
+
+  // Top bar controls
+  dCtx.fillStyle = 'rgba(22, 32, 48, 0.8)';
+  roundRectPath(dCtx, 28, 32, 84, 42, 21);
+  dCtx.fill();
+  dCtx.fillStyle = '#f1f5fa';
+  dCtx.font = '700 20px Inter, sans-serif';
+  dCtx.fillText('←', 58, 60);
+
+  roundRectPath(dCtx, 556, 32, 136, 42, 21);
+  dCtx.fill();
+  dCtx.fillText('Sumber A', 576, 60);
+
+  // Glass Sheet rising from bottom
+  const sheetY = lerp(960, 355, easeIn(sheetLift));
+  dCtx.fillStyle = '#f3f8f3';
+  roundRectPath(dCtx, 0, sheetY, 720, 1280 - sheetY + 40, 34);
+  dCtx.fill();
+
+  // Drag handle
+  dCtx.fillStyle = '#bccdc2';
+  roundRectPath(dCtx, 320, sheetY + 16, 80, 7, 4);
+  dCtx.fill();
+
+  // Compact poster + metadata
+  drawAbstractPoster(dCtx, 32, sheetY + 42, 134, 186, 0, '', '');
+  dCtx.fillStyle = '#18231d';
+  dCtx.font = '800 34px Inter, sans-serif';
+  dCtx.fillText('Senja di Kota', 186, sheetY + 82);
+
+  dCtx.fillStyle = '#c3ecd7';
+  roundRectPath(dCtx, 186, sheetY + 100, 140, 36, 18);
+  dCtx.fill();
+  dCtx.fillStyle = '#073c2a';
+  dCtx.font = '700 19px Inter, sans-serif';
+  dCtx.fillText(`Episode ${selectedEp}`, 206, sheetY + 125);
+
+  dCtx.fillStyle = '#795900';
+  dCtx.font = '700 20px Inter, sans-serif';
+  dCtx.fillText('★ 8.7  •  Drama, Misteri', 186, sheetY + 170);
+
+  // Action row: Tonton sekarang (morphs to Player) + Heart + Download
+  const btnW = lerp(390, 680, playMorphAmt);
+  const btnH = lerp(64, 420, playMorphAmt);
+  const btnX = lerp(32, 20, playMorphAmt);
+  const btnY = lerp(sheetY + 252, 80, playMorphAmt);
+  dCtx.fillStyle = playMorphAmt > 0.4 ? '#0a101b' : '#0a6b52';
+  roundRectPath(dCtx, btnX, btnY, btnW, btnH, 22);
+  dCtx.fill();
+  if (playMorphAmt < 0.4) {
+    dCtx.fillStyle = '#ffffff';
+    dCtx.font = '800 24px Inter, sans-serif';
+    dCtx.fillText('▶  Tonton sekarang', btnX + 86, btnY + 41);
+  }
+
+  // Heart & Download square buttons
+  dCtx.fillStyle = '#dfeae1';
+  roundRectPath(dCtx, 442, sheetY + 252, 72, 64, 20);
+  dCtx.fill();
+  roundRectPath(dCtx, 530, sheetY + 252, 72, 64, 20);
+  dCtx.fill();
+  dCtx.fillStyle = '#0a6b52';
+  dCtx.font = '700 28px Inter, sans-serif';
+  dCtx.fillText('♥', 466, sheetY + 294);
+  dCtx.fillText('↓', 557, sheetY + 294);
+
+  // 6-column episode grid
+  dCtx.fillStyle = '#18231d';
+  dCtx.font = '800 23px Inter, sans-serif';
+  dCtx.fillText('Daftar Episode', 32, sheetY + 360);
+
+  for (let i = 0; i < 12; i++) {
+    const c = i % 6;
+    const r = Math.floor(i / 6);
+    const ex = 32 + c * 112;
+    const ey = sheetY + 382 + r * 72;
+    const active = i + 1 === selectedEp;
+    dCtx.fillStyle = active ? '#0a6b52' : '#dfeae1';
+    roundRectPath(dCtx, ex, ey, 96, 56, 14);
+    dCtx.fill();
+    dCtx.fillStyle = active ? '#ffffff' : '#18231d';
+    dCtx.font = '700 22px Inter, sans-serif';
+    dCtx.textAlign = 'center';
+    dCtx.fillText(String(i + 1), ex + 48, ey + 36);
+  }
+  dCtx.textAlign = 'left';
+
+  // Provider + Synopsis
+  dCtx.fillStyle = '#45584b';
+  dCtx.font = '700 20px Inter, sans-serif';
+  dCtx.fillText('Penyedia streaming: Sumber A • HD', 32, sheetY + 558);
+  dCtx.fillStyle = '#18231d';
+  dCtx.font = '500 20px Inter, sans-serif';
+  dCtx.fillText('Ketika lampu kota padam satu per satu, sebuah', 32, sheetY + 602);
+  dCtx.fillText('rekaman lama mengungkap rahasia di balik malam.', 32, sheetY + 632);
+
+  detailTex.needsUpdate = true;
+}
+
+/* --- Scene 8: Fullscreen Player --- */
+const playerGroup = new THREE.Group();
+playerGroup.visible = false;
+scene.add(playerGroup);
+
+const playerCanvas = document.createElement('canvas');
+playerCanvas.width = 720; playerCanvas.height = 1280;
+const plCtx = playerCanvas.getContext('2d');
+const playerTex = new THREE.CanvasTexture(playerCanvas);
+playerTex.colorSpace = THREE.SRGBColorSpace;
+const playerMesh = makeMorphPlane(PW, PH, playerTex, false);
+playerMesh.position.set(PANEL_X, PANEL_Y, 0);
+playerGroup.add(playerMesh);
+
+function drawPlayer(tLocal, shrinkAmt) {
+  plCtx.fillStyle = '#070b14';
+  plCtx.fillRect(0, 0, 720, 1280);
+
+  // Animated abstract film frame
+  const g = plCtx.createLinearGradient(0, 260, 720, 960);
+  g.addColorStop(0, '#0c2338');
+  g.addColorStop(0.5, '#0e524a');
+  g.addColorStop(1, '#18142c');
+  plCtx.fillStyle = g;
+  plCtx.fillRect(24, 280, 672, 620);
+
+  // Moving abstract light orb inside video
+  const ox = 360 + Math.sin(tLocal * 2.2) * 160;
+  const oy = 560 + Math.cos(tLocal * 1.7) * 90;
+  const og = plCtx.createRadialGradient(ox, oy, 10, ox, oy, 190);
+  og.addColorStop(0, 'rgba(45, 212, 191, 0.78)');
+  og.addColorStop(0.5, 'rgba(255, 213, 136, 0.28)');
+  og.addColorStop(1, 'rgba(10, 16, 27, 0)');
+  plCtx.fillStyle = og;
+  plCtx.fillRect(24, 280, 672, 620);
+
+  // Top player controls
+  plCtx.fillStyle = 'rgba(22, 32, 48, 0.85)';
+  roundRectPath(plCtx, 28, 300, 180, 44, 22);
+  plCtx.fill();
+  plCtx.fillStyle = '#f1f5fa';
+  plCtx.font = '700 20px Inter, sans-serif';
+  plCtx.fillText('←  Senja di Kota', 46, 329);
+
+  roundRectPath(plCtx, 510, 300, 170, 44, 22);
+  plCtx.fill();
+  plCtx.fillStyle = '#2dd4bf';
+  plCtx.fillText('Mini Player ↙', 528, 329);
+
+  // Center play/pause
+  plCtx.fillStyle = 'rgba(22, 32, 48, 0.78)';
+  plCtx.beginPath();
+  plCtx.arc(360, 590, 52, 0, Math.PI * 2);
+  plCtx.fill();
+  plCtx.fillStyle = '#ffffff';
+  plCtx.font = '700 32px Inter, sans-serif';
+  plCtx.textAlign = 'center';
+  plCtx.fillText('⏸', 360, 602);
+  plCtx.textAlign = 'left';
+
+  // Single-line seek bar + badges
+  const prog = clamp01((tLocal % 3) / 3);
+  plCtx.fillStyle = 'rgba(255,255,255,0.22)';
+  roundRectPath(plCtx, 48, 820, 624, 8, 4);
+  plCtx.fill();
+  plCtx.fillStyle = '#2dd4bf';
+  roundRectPath(plCtx, 48, 820, 180 + prog * 360, 8, 4);
+  plCtx.fill();
+
+  const badges = ['1,15×', 'Subtitle', 'HQ', 'Sesuaikan'];
+  badges.forEach((b, i) => {
+    plCtx.fillStyle = 'rgba(36, 48, 66, 0.88)';
+    roundRectPath(plCtx, 48 + i * 158, 846, 144, 38, 19);
+    plCtx.fill();
+    plCtx.fillStyle = '#e8eff8';
+    plCtx.font = '600 18px Inter, sans-serif';
+    plCtx.textAlign = 'center';
+    plCtx.fillText(b, 120 + i * 158, 871);
+  });
+  plCtx.textAlign = 'left';
+
+  playerMesh.scale.setScalar(lerp(1, 0.58, easeMain(shrinkAmt)));
+  playerTex.needsUpdate = true;
+}
+
+/* --- Scene 10: 5 Feature Cards (3D Flip) --- */
+const featuresGroup = new THREE.Group();
+featuresGroup.visible = false;
+scene.add(featuresGroup);
+
+const featureSpecs = [
+  { title: 'Lanjut menonton', sub: 'Lanjutkan tepat dari menit terakhir', badge: '11% → 100%', accent: '#f59e0b' },
+  { title: 'Favorit tersimpan', sub: 'Tandai judul pilihanmu dengan cepat', badge: '♥ Koleksi', accent: '#fb7185' },
+  { title: 'Unduhan offline', sub: 'Simpan episode untuk ditonton kapan saja', badge: '↓ Offline', accent: '#2dd4bf' },
+  { title: 'Ekstensi pilihanmu', sub: 'Pasang sumber katalog sesuai kebutuhan', badge: '⊕ Sumber', accent: '#38bdf8' },
+  { title: 'Tema gelap & terang', sub: 'Midnight Cinema & Light Mint nyaman di mata', badge: '◐ Tema', accent: '#a5dbce' },
+];
+
+const featureMeshes = featureSpecs.map((spec, idx) => {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 380;
+  const ctx = c.getContext('2d');
+
+  ctx.fillStyle = '#111b2b';
+  roundRectPath(ctx, 8, 8, 624, 364, 32);
+  ctx.fill();
+  ctx.strokeStyle = spec.accent;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.fillStyle = spec.accent;
+  roundRectPath(ctx, 36, 40, 180, 42, 21);
+  ctx.fill();
+  ctx.fillStyle = '#08101a';
+  ctx.font = '800 20px Inter, sans-serif';
+  ctx.fillText(spec.badge, 56, 68);
+
+  ctx.fillStyle = '#f1f5fa';
+  ctx.font = '800 40px Inter, sans-serif';
+  ctx.fillText(spec.title, 36, 165);
+  ctx.fillStyle = '#c6d3e2';
+  ctx.font = '500 25px Inter, sans-serif';
+  ctx.fillText(spec.sub, 36, 222);
+
+  // Subtle MoviRo icon watermark
+  ctx.globalAlpha = 0.22;
+  ctx.drawImage(iconImg, 500, 240, 96, 96);
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = makeMorphPlane(4.4, 2.6, tex, true);
+  m.position.set(PANEL_X, PANEL_Y + (2 - idx) * 0.28, -idx * 0.12);
+  featuresGroup.add(m);
+  return m;
+});
+
+/* --- Scene 11: Logo + Android Badge + CTA (Coalesce Morph) --- */
+const logoGroup = new THREE.Group();
+logoGroup.visible = false;
+scene.add(logoGroup);
+
+const logoCanvas = document.createElement('canvas');
+logoCanvas.width = 720; logoCanvas.height = 1040;
+const lCtx = logoCanvas.getContext('2d');
+const logoTex = new THREE.CanvasTexture(logoCanvas);
+logoTex.colorSpace = THREE.SRGBColorSpace;
+const logoMesh = makeMorphPlane(4.6, 6.65, logoTex, true);
+logoMesh.position.set(PANEL_X, PANEL_Y + 0.1, 0);
+logoGroup.add(logoMesh);
+
+function drawLogoCard(pulse) {
+  lCtx.fillStyle = '#0c1524';
+  roundRectPath(lCtx, 12, 12, 696, 1016, 44);
+  lCtx.fill();
+  lCtx.strokeStyle = '#2dd4bf';
+  lCtx.lineWidth = 4;
+  lCtx.stroke();
+
+  // Splash cat artwork
+  lCtx.drawImage(splashCatImg, 160, 74, 400, 400);
+
+  // MoviRo Icon + Title
+  lCtx.drawImage(iconImg, 180, 500, 92, 92);
+  lCtx.fillStyle = '#f1f5fa';
+  lCtx.font = '900 68px Inter, sans-serif';
+  lCtx.fillText('MoviRo', 292, 568);
+
+  // Tagline
+  lCtx.textAlign = 'center';
+  lCtx.fillStyle = '#c3ecd7';
+  lCtx.font = '700 32px Inter, sans-serif';
+  lCtx.fillText('Satu layar, semua tontonanmu.', 360, 650);
+
+  // Android Badge
+  lCtx.fillStyle = '#182b3a';
+  roundRectPath(lCtx, 220, 700, 280, 54, 27);
+  lCtx.fill();
+  lCtx.strokeStyle = '#2dd4bf';
+  lCtx.lineWidth = 2;
+  lCtx.stroke();
+  lCtx.fillStyle = '#2dd4bf';
+  lCtx.font = '800 24px Inter, sans-serif';
+  lCtx.fillText('ANDROID APP', 360, 735);
+
+  // CTA Button
+  const s = 1 + pulse * 0.04;
+  lCtx.save();
+  lCtx.translate(360, 865);
+  lCtx.scale(s, s);
+  lCtx.fillStyle = '#0a6b52';
+  roundRectPath(lCtx, -210, -44, 420, 88, 44);
+  lCtx.fill();
+  lCtx.fillStyle = '#ffffff';
+  lCtx.font = '800 32px Inter, sans-serif';
+  lCtx.fillText('Download sekarang', 0, 12);
+  lCtx.restore();
+  lCtx.textAlign = 'left';
+
+  logoTex.needsUpdate = true;
+}
+
+/* ============================================================================
+   Kinetic Typography HUD (TikTok Safe Zone: y 210..1460, x 70..900)
+   ============================================================================ */
+function drawKineticHUD(t) {
+  hud.clearRect(0, 0, 1080, 1920);
+  const cues = [
+    { a: 1.95, b: 4.75, l1: 'Mau nonton apa', l2: 'hari ini?', y: 310 },
+    { a: 5.05, b: 7.25, l1: 'Semua tontonanmu,', l2: 'satu tempat.', y: 245 },
+    { a: 7.45, b: 9.70, l1: 'Jelajahi katalog', l2: 'ekstensi pilihanmu.', y: 245 },
+    { a: 9.95, b: 12.15, l1: 'Cari cepat', l2: 'di sumber aktif.', y: 245 },
+    { a: 12.45, b: 15.10, l1: 'Pilih judul', l2: 'dalam sekejap.', y: 245 },
+    { a: 15.35, b: 18.05, l1: 'Detail rapi,', l2: 'episode tinggal pilih.', y: 245 },
+    { a: 18.30, b: 20.55, l1: 'Putar mulus', l2: 'tanpa ribet.', y: 245 },
+    { a: 20.80, b: 23.95, l1: 'Mini player tetap', l2: 'jalan sambil jelajah.', y: 245 },
+  ];
+
+  for (const c of cues) {
+    if (t < c.a || t > c.b) continue;
+    const enter = easeIn(seg(t, c.a, c.a + 0.35));
+    const exit = 1 - easeMain(seg(t, c.b - 0.30, c.b));
+    const alpha = clamp01(enter * exit);
+    const dy = lerp(24, 0, enter);
+
+    hud.save();
+    hud.globalAlpha = alpha;
+    hud.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    hud.shadowBlur = 18;
+    hud.shadowOffsetY = 4;
+
+    hud.fillStyle = '#f8fafc';
+    hud.font = '800 56px Inter, sans-serif';
+    hud.fillText(c.l1, 76, c.y + dy);
+
+    hud.fillStyle = '#2dd4bf';
+    hud.font = 'italic 800 58px Georgia, serif';
+    hud.fillText(c.l2, 76, c.y + 66 + dy);
+    hud.restore();
+  }
+}
+
+/* ============================================================================
+   Deterministic Timeline Seek (0 .. 30s)
+   ============================================================================ */
+function seek(t) {
+  t = Math.max(0, Math.min(DURATION, t));
+
+  // Global fade in / out
+  const fadeIn = 1 - seg(t, 0.0, 0.45);
+  const fadeOut = seg(t, 29.55, 30.0);
+  fadeEl.style.opacity = String(Math.max(fadeIn, fadeOut));
+
+  // Reset all scene groups (strict visibility rule)
+  deskGroup.visible = false;
+  homeGroup.visible = false;
+  searchGroup.visible = false;
+  detailGroup.visible = false;
+  playerGroup.visible = false;
+  featuresGroup.visible = false;
+  logoGroup.visible = false;
+
+  // 1. Desk + Cat + Phone (0.00 - 4.92) & Zoom-out loop (27.80 - 30.00)
+  if (t < 5.05 || t >= 27.60) {
+    deskGroup.visible = true;
+
+    // Grooming paw in Scene 1, paw tap off at 29.0s
+    if (t < 5.05) {
+      const groom = Math.sin(t * 7.5) * 0.24;
+      pawGroup.rotation.x = -0.35 + groom;
+      headGroup.rotation.x = 0.12 + Math.sin(t * 3.8) * 0.06;
+      headGroup.rotation.y = Math.sin(t * 1.4) * 0.14;
+      const wake = easeIn(seg(t, 1.92, 2.25));
+      const notif = easeOutBack(seg(t, 1.97, 2.45));
+      drawPhoneScreen(wake, notif);
+      phoneScreen.material.emissiveIntensity = wake * 0.85;
+      screenGlow.intensity = wake * 4.5;
+    } else {
+      const tap = Math.sin(seg(t, 28.85, 29.35) * Math.PI);
+      pawGroup.position.set(lerp(0.45, 1.25, tap), lerp(0.55, 0.18, tap), lerp(0.65, 0.72, tap));
+      const offAmt = 1 - seg(t, 29.10, 29.35);
+      drawPhoneScreen(offAmt, 0);
+      phoneScreen.material.emissiveIntensity = offAmt * 0.65;
+      screenGlow.intensity = offAmt * 3.2;
+    }
+  }
+
+  // Camera & Scene orchestration
+  if (t < 2.95) {
+    // Scene 1: Night desk push-in
+    const p = easeMain(seg(t, 0, 2.95));
+    camera.position.set(lerp(-0.4, 0.5, p), lerp(2.2, 2.5, p), lerp(5.4, 4.1, p));
+    camera.lookAt(lerp(-0.2, 0.45, p), lerp(0.75, 0.45, p), 0.1);
+  } else if (t < 4.92) {
+    // Scene 2: Crane top-down dive into phone
+    const p = easeMain(seg(t, 2.95, 4.92));
+    camera.position.set(lerp(0.5, 1.05, p), lerp(2.5, 1.25, p), lerp(4.1, 0.82, p));
+    camera.lookAt(lerp(0.45, 1.05, p), lerp(0.45, 0.06, p), lerp(0.1, 0.55, p));
+  } else if (t < 9.84) {
+    // Scene 3 & 4: Portal Zoom -> Beranda + Inertia Scroll
+    homeGroup.visible = true;
+    const enter = easeMain(seg(t, 4.92, 5.45));
+    homeMesh.morphTargetInfluences[0] = 1 - enter;
+    homeMesh.scale.setScalar(lerp(0.32, 1.0, enter));
+
+    const scroll = easeMain(seg(t, 7.38, 9.65)) * 360;
+    const searchPulse = seg(t, 9.40, 9.84);
+    drawBeranda(scroll, searchPulse, 0, '');
+
+    camera.position.set(PANEL_X, PANEL_Y, lerp(9.2, 9.8, seg(t, 4.92, 9.84)));
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 15.25) {
+    // Scene 5 & 6: Search Icon Morphs -> Search Bar + Staggered Results
+    searchGroup.visible = true;
+    const morphIn = easeMain(seg(t, 9.84, 10.35));
+    searchMesh.morphTargetInfluences[0] = (1 - morphIn) * 0.7;
+
+    const fullQ = 'Senja di Kota';
+    const chars = Math.floor(seg(t, 10.35, 11.85) * (fullQ.length + 1));
+    const popProg = seg(t, 12.30, 14.50);
+    drawSearch(morphIn, fullQ.slice(0, chars), popProg);
+
+    // Subtle punch-in on selected poster at end
+    const zoom = easeMain(seg(t, 14.40, 15.25));
+    camera.position.set(PANEL_X, PANEL_Y, lerp(9.8, 8.6, zoom));
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 18.20) {
+    // Scene 7: Poster Morphs -> Detail Backdrop + Glass Sheet
+    detailGroup.visible = true;
+    const morphIn = easeMain(seg(t, 15.25, 15.75));
+    detailMesh.morphTargetInfluences[0] = (1 - morphIn) * 0.85;
+    const sheetLift = seg(t, 15.40, 16.30);
+    const playMorph = seg(t, 17.75, 18.20);
+    drawDetail(sheetLift, 9, playMorph);
+
+    camera.position.set(PANEL_X, PANEL_Y, lerp(8.6, 9.6, morphIn));
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 20.66) {
+    // Scene 8: Tonton Sekarang Morphs -> Fullscreen Player
+    playerGroup.visible = true;
+    const expand = easeMain(seg(t, 18.20, 18.70));
+    playerMesh.morphTargetInfluences[0] = (1 - expand) * 0.75;
+    drawPlayer(t - 18.20, 0);
+
+    camera.position.set(PANEL_X, PANEL_Y, lerp(9.6, 9.2, expand));
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 24.10) {
+    // Scene 9: Fullscreen Player Morphs/Shrinks -> Mini Player over Beranda
+    homeGroup.visible = true;
+    const shrink = easeMain(seg(t, 20.66, 21.35));
+    const scroll = 120 + easeMain(seg(t, 21.40, 23.80)) * 280;
+    drawBeranda(scroll, 0, shrink, 'Senja di Kota');
+
+    camera.position.set(PANEL_X, PANEL_Y, 9.8);
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 27.05) {
+    // Scene 10: 5 Feature Cards 3D Flip
+    featuresGroup.visible = true;
+    const slot = (t - 24.10) / 0.58;
+    featureMeshes.forEach((m, idx) => {
+      const activeP = clamp01(slot - idx);
+      m.visible = activeP > 0.01 && slot < idx + 1.45;
+      const flip = easeOutBack(clamp01(activeP * 1.6));
+      m.rotation.y = lerp(-Math.PI * 0.48, 0, flip);
+      m.position.y = PANEL_Y + 0.35 + (idx - slot) * 0.35;
+      m.position.z = lerp(-1.5, 0.4, flip);
+    });
+    camera.position.set(PANEL_X, PANEL_Y, 9.5);
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else if (t < 27.85) {
+    // Scene 11a: Feature cards coalesce/morph into Logo + Android Badge + CTA
+    logoGroup.visible = true;
+    const morphIn = easeMain(seg(t, 27.05, 27.55));
+    logoMesh.morphTargetInfluences[0] = 1 - morphIn;
+    logoMesh.scale.setScalar(lerp(0.75, 1.0, morphIn));
+    drawLogoCard(Math.sin(t * 6) * 0.5 + 0.5);
+
+    camera.position.set(PANEL_X, PANEL_Y, 9.6);
+    camera.lookAt(PANEL_X, PANEL_Y, 0);
+  } else {
+    // Scene 11b: Zoom out back to night desk + paw tap off (seamless loop)
+    const p = easeMain(seg(t, 27.85, 29.85));
+    camera.position.set(lerp(0.2, -0.4, p), lerp(2.8, 2.2, p), lerp(1.6, 5.4, p));
+    camera.lookAt(lerp(0.6, -0.2, p), lerp(0.2, 0.75, p), 0.1);
+  }
+
+  drawKineticHUD(t);
+  renderer.render(scene, camera);
+}
+
+window.__morphAnim = { seek };
+seek(0);
+window.__ready = true;
+</script>
+</body>
+</html>

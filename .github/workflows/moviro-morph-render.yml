@@ -1,0 +1,64 @@
+name: MoviRo Morph 30s Three.js Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: 'Frame per detik render (12 = test cepat, 30 = final smooth)'
+        required: true
+        default: '12'
+        type: choice
+        options: ['12', '30']
+  push:
+    paths:
+      - 'films/moviro-morph/**'
+      - '.github/workflows/moviro-morph-render.yml'
+
+permissions:
+  contents: read
+
+env:
+  RENDER_FPS: ${{ inputs.fps || '12' }}
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: films/moviro-morph
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: films/moviro-morph/package-lock.json
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('films/moviro-morph/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Ensure ffmpeg
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
+      - run: npm install
+      - run: npx playwright install --with-deps chromium
+      - run: node render.mjs
+
+      - name: Verify output
+        run: |
+          ls -lh out/moviro-morph-silent-${RENDER_FPS}fps.mp4 out/contact.jpg
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate -show_entries format=duration,size -of default=noprint_wrappers=1 out/moviro-morph-silent-${RENDER_FPS}fps.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moviro-morph-${{ env.RENDER_FPS }}fps
+          path: |
+            films/moviro-morph/out/moviro-morph-silent-${{ env.RENDER_FPS }}fps.mp4
+            films/moviro-morph/out/contact.jpg

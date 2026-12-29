@@ -1,4 +1,4 @@
-# MoviRo Promo 30 detik — versi HP/Android, portrait TikTok (v5)
+# MoviRo Promo 30 detik — versi HP/Android, portrait TikTok (v6)
 
 Video promosi aplikasi MoviRo (HP/Android saja) gaya kinetic
 typography 3D, format portrait 1080×1920 (9:16) dengan zona
@@ -15,7 +15,7 @@ berikutnya. Penutup langsung zoom-out ke meja.
 Alur (grid 122 BPM): meja + kucing grooming + HP tergeletak
 (fade + rack focus, notif) → crane top-down dive ke HP,
 teks "Mau nonton apa hari ini?" → portal zoom ke Beranda
-Midnight Cinema → scroll inersia → punch-in ikon pencarian
+layout aplikasi asli tema terang mint → scroll inersia → punch-in ikon pencarian
 yang morph jadi kolom pencarian → hasil poster stagger →
 poster terpilih morph jadi backdrop detail Glass Sheet →
 tombol Putar melebar jadi player → mini player mengecil di
@@ -38,9 +38,14 @@ Motion blur shutter 180° diaproksimasi subframe accumulation
 - Audio tidak dirender di CI: BGM kiriman Aza tidak dicommit ke repo
   (lisensi tidak diketahui). Mux lokal setelah artifact diunduh:
   BGM 0–30 dtk ±-14 LUFS, true peak maks -1 dBTP, ducking 3–4 dB
-  saat ding/meow/impact, fade-out 29,0–30,0, + SFX sintesis +
-  suara kucing sintesis sesuai cue storyboard v5.
-- UI mockup setia tema Midnight Cinema dan fitur asli MoviRo;
-  poster artwork original abstrak, bukan poster film asli.
+  saat ding/meow/impact, fade-out 29,0–30,0, + SFX palet baru v6 +
+  suara kucing asli CC0 sesuai cue storyboard v5.
+- UI memakai layout aplikasi asli dari screenshot Aza (tema terang
+  mint: header pill + chip sumber, hero PILIHAN UTAMA, chip kategori,
+  bento Lanjut menonton/Trending, section poster, bottom nav pill;
+  detail player hitam + sheet terang + grid episode; player fullscreen
+  landscape; mini player popup kanan-bawah). Layout saja: poster,
+  judul, dan nama sumber generik original, bukan dari screenshot.
+  SFX v6 palet baru + suara kucing asli CC0 dimux lokal.
   Tanpa klaim pencarian global / sinkron antar-perangkat.
 - `assets/moviro-icon.png` adalah ikon aplikasi MoviRo milik Aza.

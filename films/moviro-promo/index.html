@@ -567,7 +567,7 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 3.12, -3.3, B[8] + 1 * BEAT, 
   const name = textPlane('MoviRo', 6.4, { size: 170 });
   name.position.set(cx(9), -.45, -4.4); name.material.opacity = 0; scene.add(name);
   pops.push({ obj: name, at: B[9] + 1.2 * BEAT, dur: .6, base: 1, fade: true });
-  const tag = textPlane('Satu layar, semua tontonanmu.', 9.0, { size: 92, color: '#bcd2ea' });
+  const tag = textPlane('Satu layar, semua tontonanmu.', 8.2, { size: 92, color: '#bcd2ea' });
   tag.position.set(cx(9), -1.6, -4.4); tag.material.opacity = 0; scene.add(tag);
   pops.push({ obj: tag, at: B[9] + 2 * BEAT, dur: .6, base: 1, fade: true });
   ['Android', 'Windows'].forEach((lab, i) => {
@@ -578,7 +578,7 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 3.12, -3.3, B[8] + 1 * BEAT, 
       g.fillText(lab, w / 2, 92);
     });
     const badge = plane(2.9, .88, badgeTex);
-    badge.position.set(cx(9) - 1.7 + i * 3.4, -2.55, -4.2);
+    badge.position.set(cx(9) - 1.7 + i * 3.4, -2.35, -4.2);
     badge.material.opacity = 0; scene.add(badge);
     pops.push({ obj: badge, at: B[9] + (2.1 + i * .6) * BEAT, dur: .5, base: 1, fade: true });
   });
@@ -606,8 +606,13 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 3.12, -3.3, B[8] + 1 * BEAT, 
 const KEYS = [], ROLL = [], FOV = [];
 for (let i = 0; i < STATIONS; i++) {
   const t0 = B[i], t1 = B[i + 1], tm = t0 + (t1 - t0) * (i === STATIONS - 1 ? .8 : .55);
-  KEYS.push([t0, [cx(i) - 7.6, .85, 5.4], [cx(i) + .3, .25, -5.0]]);
-  KEYS.push([tm, [cx(i) - 3.6, .35, 6.6], [cx(i) + .9, .25, -5.0]]);
+  if (i === STATIONS - 1) { // logo: kamera lurus di depan, komposisi tengah
+    KEYS.push([t0, [cx(i) - 5.4, .7, 5.6], [cx(i), .3, -5.0]]);
+    KEYS.push([tm, [cx(i) - 1.0, .35, 7.4], [cx(i), .3, -5.0]]);
+  } else {
+    KEYS.push([t0, [cx(i) - 7.6, .85, 5.4], [cx(i) + .3, .25, -5.0]]);
+    KEYS.push([tm, [cx(i) - 3.6, .35, 6.6], [cx(i) + .9, .25, -5.0]]);
+  }
   ROLL.push([t0, i % 2 ? 2.4 : -2.6], [tm, i % 2 ? -.8 : .9]);
   FOV.push([t0, 47], [tm, 42.5]);
 }

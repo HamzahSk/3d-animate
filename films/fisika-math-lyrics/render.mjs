@@ -14,7 +14,8 @@ const ROOT = process.cwd();
 const FPS = Number(process.env.RENDER_FPS || 12);
 const DURATION = 30.7;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
-  '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
+  '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json',
+  '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 const server = createServer(async (req, res) => {
   try {
     const path = normalize(join(ROOT, decodeURIComponent(req.url.split('?')[0])));

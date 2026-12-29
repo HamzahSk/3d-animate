@@ -1,23 +1,17 @@
-# Fisika & Math Lyrics
+# Fisika & Math Lyrics v2
 
-Kinetic typography 30,7 detik, 1080×1080 (1:1), tema fisika & math:
-papan blueprint, parabola `y = x²`, waves sinus/kosinus `v = λf`,
-lingkaran satuan trigonometri, vektor `F = m·a`, pendulum + pegas
-Hooke, orbit atom, prisma + spektrum, lintasan proyektil + medan
-magnet, kolase rumus `∫ π √ ∞ E = mc²`.
+Kinetic typography 30,7 dtk, 1080x1080, Three.js deterministik
+(`window.__dolly.seek(t)`), render silent di GitHub CI, audio dimux lokal
+(tidak dicommit).
 
-Satu dunia 3D kontinu Three.js, kamera rail smooth tanpa cut
-(dolly3d), satu hero per frame (iart motion-art-direction), glow
-neon berlapis, garis kurva draw-on, underline kata kunci, waves
-beranimasi, partikel titik data. `renderAt(t)` deterministik —
-elemen `visible=false` sebelum cue liriknya.
+v2 dibangun ulang persis pola analisis per-frame 3fps referensi
+@kingskadev: satu kanvas kolase datar (kertas grafik krem + pita biru
+tua), kamera pan/zoom/rotasi di atasnya, teks raksasa write-on per
+huruf, underline/lingkaran coretan draw-on, whip-pan antar frasa.
+Tema fisika & math: kartu rumus flip A/B (pengganti kaset), lingkaran
+satuan trigonometri (pengganti vinyl), kartu diagram bertumpuk
+(parabola, gelombang, segitiga, pendulum, prisma, orbit), stiker
+jangka/penggaris/magnet/bohlam, kurva sinus glow sebagai penghubung.
 
-## Render
-
-Render di GitHub Actions (`.github/workflows/fisika-math-render.yml`),
-test **12 fps** dulu, final 30 fps hanya setelah disetujui.
-Hasil CI **silent**: audio referensi tidak dicommit ke repo
-(lisensi), dimux lokal setelah artifact diunduh.
-
-Lokal (bila perlu): `npm ci && npx playwright install chromium && npm run render`,
-atau `npm run stills` untuk QC frame.
+Font: Caveat Bold & Playfair Display ExtraBold Italic (SIL OFL 1.1,
+dari Google Fonts), di `fonts/`.

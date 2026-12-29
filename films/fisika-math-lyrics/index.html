@@ -2,14 +2,16 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>Fisika &amp; Math Lyrics — kinetic typography Three.js</title>
+<title>Fisika &amp; Math Lyrics v2 — satu kanvas kolase, kamera di atasnya</title>
 <style>
-  html,body{margin:0;padding:0;background:#071426;overflow:hidden}
+  @font-face{font-family:'Caveat';src:url('./fonts/Caveat-Bold.ttf') format('truetype');font-weight:700}
+  @font-face{font-family:'Playfair Display';src:url('./fonts/PlayfairDisplay-ExtraBoldItalic.ttf') format('truetype');font-weight:800;font-style:italic}
+  html,body{margin:0;padding:0;background:#f3ead6;overflow:hidden}
   #stage{position:relative;width:1080px;height:1080px}
   canvas{display:block}
   #vignette{position:absolute;inset:0;pointer-events:none;
-    background:radial-gradient(ellipse at 50% 46%,transparent 56%,rgba(1,5,14,.52) 100%)}
-  #fade{position:absolute;inset:0;pointer-events:none;background:#02060f;opacity:1}
+    background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(60,40,20,.20) 100%)}
+  #fade{position:absolute;inset:0;pointer-events:none;background:#000;opacity:0}
 </style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
 </head>
@@ -19,29 +21,30 @@
 import * as THREE from 'three';
 
 /* ================================================================
-   Kinetic typography tema FISIKA & MATH, 30,7 dtk, 1080x1080.
-   Referensi gaya: TikTok @kingskadev (scrapbook retro) — tema
-   diganti total jadi papan blueprint: parabola, waves sinus/
-   kosinus, lingkaran satuan, vektor F=ma, pendulum+pegas, orbit
-   atom, prisma spektrum, proyektil+medan magnet, kolase rumus.
-   SATU dunia 3D kontinu, kamera rail smooth tanpa cut (dolly3d),
-   satu hero per frame + restraint (iart motion-art-direction),
-   easing satu keluarga easeOutExpo/easeOutBack kecil, stagger
-   kata ~mengikuti vokal. renderAt(t) murni deterministik:
-   semua animasi fungsi dari t, tanpa Math.random / akumulasi.
-   Elemen visible=false sebelum cue-nya.
+   v2 — dibangun ulang PERSIS pola analisis per-frame 3fps referensi
+   @kingskadev (ANALISIS-PER-FRAME-3FPS.md):
+   SATU kanvas kolase datar besar (kertas grafik krem + pita biru
+   tua), kamera pan/zoom/rotasi kecil DI ATAS kanvas, teks RAKSASA
+   di tengah, write-on PER HURUF mengikuti suku kata, underline /
+   lingkaran coretan draw-on setelah kata hero, whip-pan antar
+   frasa, properti datar stiker/kertas ditempel + drop shadow,
+   kurva sinus glow tipis jadi benang penghubung antar frasa.
+   Tema fisika & math: kartu rumus (pengganti kaset, flip A/B),
+   lingkaran satuan (pengganti vinyl), kartu diagram bertumpuk
+   (pengganti polaroid), stiker jangka/penggaris/magnet/bohlam.
+   Deterministik: semua animasi fungsi murni dari t (seek).
    Audio TIDAK ada di repo: render silent, dimux lokal.
    ================================================================ */
 const DURATION = 30.7;
 const clamp01 = x => Math.min(1, Math.max(0, x));
 const lerp = (a, b, x) => a + (b - a) * x;
 const smoother = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
-const glide = x => 0.30 * clamp01(x) + 0.70 * smoother(x); // kecepatan tak nol di batas segmen
-const easeOutExpo = x => 1 - Math.pow(2, -10 * clamp01(x));
-const backOut = (x, s = 1.55) => { x = clamp01(x); const u = x - 1; return 1 + (s + 1) * u * u * u + s * u * u; };
 const seg = (t, a, b) => clamp01((t - a) / (b - a));
+const backOut = (x, s = 1.6) => { x = clamp01(x); const u = x - 1; return 1 + (s + 1) * u * u * u + s * u * u; };
 const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-const pulse = (t, cue, dur = 0.55) => { const u = seg(t, cue, cue + dur); return u <= 0 || u >= 1 ? 0 : Math.sin(u * Math.PI); };
+
+const NAVY = '#173a5e', NAVY2 = '#10283f', RED = '#b01e32', INK = '#23202a',
+      CREAM = '#f7f0dc', CYAN = '#0891b2', AMBER = '#d97706';
 
 const stage = document.getElementById('stage');
 const fadeEl = document.getElementById('fade');
@@ -49,23 +52,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setSize(1080, 1080, false);
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x071426);
-scene.fog = new THREE.Fog(0x071426, 26, 60);
-const camera = new THREE.PerspectiveCamera(44, 1, 0.05, 160);
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x14213c, 1.15));
-const key = new THREE.DirectionalLight(0xfff3da, 1.6);
-key.position.set(6, 10, 12); scene.add(key);
+scene.background = new THREE.Color(0xf3ead6);
+const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 120);
 
-const CYAN = '#22d3ee', MAG = '#f472b6', AMBER = '#fbbf24', MINT = '#34d399',
-      VIOLET = '#a78bfa', CHALK = '#eaf6ff', RED = '#fb7185';
-const ZONE_X = [0, 11, 22, 33, 44, 55, 66, 77]; // rapat: saat travel dua zona tetap terlihat, tidak ada frame kosong
-
-/* ---------- tekstur canvas ---------- */
+let order = 0;
 function canvasTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
@@ -73,600 +66,649 @@ function canvasTex(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-// papan blueprint: grid halus + grid mayor + noda kapur seeded
-const boardTex = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#0a1c38'; g.fillRect(0, 0, w, h);
-  const grad = g.createRadialGradient(w/2, h/2, 40, w/2, h/2, w*0.75);
-  grad.addColorStop(0, 'rgba(56,130,220,.16)'); grad.addColorStop(1, 'rgba(0,0,0,.18)');
-  g.fillStyle = grad; g.fillRect(0, 0, w, h);
-  g.strokeStyle = 'rgba(120,180,255,.10)'; g.lineWidth = 1;
-  for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke();
-                                     g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
-  g.strokeStyle = 'rgba(140,200,255,.20)'; g.lineWidth = 2;
-  for (let i = 0; i <= w; i += 160) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke();
-                                      g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
-  for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(220,240,255,${0.03 + hash(i) * 0.05})`;
-    g.fillRect(hash(i + 500) * w, hash(i + 900) * h, 2, 2); }
+function plane(w, h, tex, x = 0, y = 0, z = 0, rot = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  m.position.set(x, y, z); m.rotation.z = rot; m.renderOrder = order++;
+  return m;
+}
+function rr(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function tornRect(g, x, y, w, h, seed = 1) {
+  g.beginPath();
+  const n = 26;
+  for (let i = 0; i <= n; i++) { const px = x + w * i / n, py = y + (hash(seed + i) - .5) * 7; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+  for (let i = 1; i <= 8; i++) g.lineTo(x + w + (hash(seed + 40 + i) - .5) * 7, y + h * i / 8);
+  for (let i = n; i >= 0; i--) g.lineTo(x + w * i / n, y + h + (hash(seed + 80 + i) - .5) * 7);
+  for (let i = 7; i >= 1; i--) g.lineTo(x + (hash(seed + 120 + i) - .5) * 7, y + h * i / 8);
+  g.closePath();
+}
+
+/* ---------- kanvas besar: kertas grafik krem ---------- */
+const paperTex = canvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#f6efdb'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(70,130,180,.16)'; g.lineWidth = 1;
+  for (let i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+  g.strokeStyle = 'rgba(70,130,180,.30)'; g.lineWidth = 2;
+  for (let i = 0; i <= w; i += 160) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+  for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,90,40,${0.02 + hash(i) * 0.05})`; g.fillRect(hash(i + 7) * w, hash(i + 900) * h, 2, 2); }
 });
-boardTex.wrapS = boardTex.wrapT = THREE.RepeatWrapping; boardTex.repeat.set(12, 2);
-const board = new THREE.Mesh(new THREE.PlaneGeometry(112, 15),
-  new THREE.MeshBasicMaterial({ map: boardTex }));
-board.position.set(38.5, 0.4, -3.2); scene.add(board);
+paperTex.wrapS = paperTex.wrapT = THREE.RepeatWrapping; paperTex.repeat.set(9, 7);
+const paper = plane(150, 115, paperTex, 46, -40, -0.6); paper.renderOrder = 0; scene.add(paper);
 
-const glowTex = canvasTex(256, 256, (g, w, h) => {
-  const grad = g.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
-  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(0.35, 'rgba(255,255,255,.42)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad; g.fillRect(0, 0, w, h);
-});
-function glowSprite(color, scale, opacity = 0.55) {
-  const m = new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity,
-    blending: THREE.AdditiveBlending, depthWrite: false });
-  m.userData.base = opacity;
-  const s = new THREE.Sprite(m); s.scale.setScalar(scale); return s;
+/* pita biru tua di belakang kartu rumus (pengganti area marun kaset) */
+function navyBand(x, y, w, h, rot = 0) {
+  const tex = canvasTex(512, 256, (g, W, H) => {
+    g.fillStyle = NAVY; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255,255,255,.06)';
+    for (let i = 0; i < 200; i++) g.fillRect(hash(i + x) * W, hash(i + y) * H, 3, 3);
+    g.strokeStyle = 'rgba(247,240,220,.55)'; g.lineWidth = 3;
+    for (const yy of [H - 26, H - 14]) { g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); }
+  });
+  const m = plane(w, h, tex, x, y, -0.35, rot); scene.add(m); return m;
 }
+navyBand(0, 0, 24, 15); navyBand(68, -56, 24, 15);
 
-/* ---------- material & garis glow ---------- */
-function mat(color, opacity = 1, additive = false) {
-  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false });
-  m.userData.base = opacity; return m;
-}
-// kurva jadi tabung inti + tabung glow aditif (rasa AE glow berlapis)
-function glowTube(points, color, r = 0.035, glowOpacity = 0.30, closed = false) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed);
-  const group = new THREE.Group(); const drawables = [];
-  const glowGeo = new THREE.TubeGeometry(curve, 140, r * 3.1, 8, closed);
-  const coreGeo = new THREE.TubeGeometry(curve, 140, r, 8, closed);
-  const glow = new THREE.Mesh(glowGeo, mat(color, glowOpacity, true));
-  const core = new THREE.Mesh(coreGeo, mat(color, 0.98));
-  group.add(glow, core);
-  drawables.push({ geo: glowGeo, count: glowGeo.index.count },
-                 { geo: coreGeo, count: coreGeo.index.count });
-  group.userData.drawables = drawables;
-  return group;
-}
-function straight(a, b, color, r = 0.028, op = 0.9) {
-  return glowTube([a, [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2], b], color, r, op * 0.28);
-}
-function dot(x, y, z, color, r = 0.11) {
-  const g = new THREE.Group();
-  const core = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat(0xffffff, 1));
-  const halo = glowSprite(color, r * 5.0, 0.5);
-  const shell = new THREE.Mesh(new THREE.SphereGeometry(r * 1.5, 20, 16), mat(color, 0.85, true));
-  g.add(halo, shell, core); g.position.set(x, y, z); return g;
-}
-function arrow(from, to, color, r = 0.05) {
-  const g = new THREE.Group();
-  const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
-  const dir = b.clone().sub(a); const len = dir.length(); dir.normalize();
-  const shaftLen = len - 0.42;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, shaftLen, 12), mat(color, 0.97));
-  shaft.position.copy(a).addScaledVector(dir, shaftLen / 2);
-  shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-  const shaftGlow = new THREE.Mesh(new THREE.CylinderGeometry(r * 2.8, r * 2.8, shaftLen, 12),
-    mat(color, 0.26, true));
-  shaftGlow.position.copy(shaft.position); shaftGlow.quaternion.copy(shaft.quaternion);
-  const head = new THREE.Mesh(new THREE.ConeGeometry(r * 3.4, 0.46, 18), mat(color, 1));
-  head.position.copy(a).addScaledVector(dir, shaftLen + 0.21);
-  head.quaternion.copy(shaft.quaternion);
-  g.add(shaftGlow, shaft, head, dot(to[0], to[1], to[2], color, 0.07));
-  return g;
-}
-// pita gelombang yang posisinya dihitung ulang dari t (waves bergerak)
-function waveRibbon(color, width, opacity, additive) {
-  const N = 130;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 2 * 3), 3));
-  const idx = [];
-  for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  geo.setIndex(idx);
-  const mesh = new THREE.Mesh(geo, mat(color, opacity, additive));
-  mesh.frustumCulled = false;
-  mesh.userData.update = fn => {
-    const pos = geo.attributes.position.array;
-    for (let i = 0; i <= N; i++) {
-      const x = -3.4 + (i / N) * 6.8; const y = fn(x);
-      pos.set([x, y + width / 2, 0, x, y - width / 2, 0], i * 6);
-    }
-    geo.attributes.position.needsUpdate = true;
-  };
-  return mesh;
-}
-
-/* ---------- teks canvas (chalk/neon, fringe kromatik di hero) ---------- */
+/* ---------- teks write-on per huruf ---------- */
 const FONT = {
-  serif:  px => `italic 700 ${px}px Georgia, 'DejaVu Serif', serif`,
-  script: px => `italic 800 ${px}px 'Segoe Script', 'Comic Sans MS', 'DejaVu Sans', cursive`,
-  mono:   px => `700 ${px}px 'DejaVu Sans Mono', monospace`,
-  sans:   px => `800 ${px}px 'DejaVu Sans', sans-serif`,
+  serif: px => `italic 800 ${px}px 'Playfair Display', Georgia, 'DejaVu Serif', serif`,
+  script: px => `700 ${px}px Caveat, 'Comic Sans MS', cursive`,
+  mono: px => `700 ${px}px 'DejaVu Sans Mono', monospace`,
 };
-function makeText(word, { style = 'serif', color = CHALK, size = 0.74, hero = false } = {}) {
-  const px = 150, pad = 90;
+const words = [];   // {mesh, tex, padFrac, t0, t1}
+function makeWord(word, { style = 'serif', color = INK, h = 1.7, glow = false } = {}) {
+  const px = style === 'script' ? 210 : 165, pad = 46, H = 300;
+  const meas = document.createElement('canvas').getContext('2d');
+  meas.font = FONT[style](px);
+  const tw = Math.ceil(meas.measureText(word).width), W = tw + pad * 2;
+  const tex = canvasTex(W, H, g => {
+    g.font = FONT[style](px); g.textAlign = 'left'; g.textBaseline = 'middle';
+    if (glow) { g.shadowColor = 'rgba(8,145,178,.85)'; g.shadowBlur = 26; }
+    else { g.shadowColor = 'rgba(60,40,20,.35)'; g.shadowBlur = 5; g.shadowOffsetY = 4; }
+    g.fillStyle = color; g.fillText(word, pad, H / 2 + 6);
+    if (glow) g.fillText(word, pad, H / 2 + 6);
+  });
+  const fullW = h * W / H;
+  const geo = new THREE.PlaneGeometry(fullW, h); geo.translate(fullW / 2, 0, 0); // origin di tepi kiri
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  mesh.renderOrder = order++;
+  mesh.userData.fullW = fullW;
+  return { mesh, tex, padFrac: pad / W };
+}
+/* kata di kanvas: cx = pusat x, y = pusat y; reveal t0..t1 */
+function addWord(word, cx, y, t0, t1, opts = {}, parent = scene, z = 0.35) {
+  if (parent === scene && opts.h) opts = { ...opts, h: opts.h * 1.45 };
+  const w = makeWord(word, opts);
+  w.mesh.position.set(cx - w.mesh.userData.fullW / 2, y, z);
+  w.mesh.rotation.z = opts.rot || 0;
+  parent.add(w.mesh);
+  words.push({ ...w, t0, t1 });
+  return w;
+}
+
+/* ---------- label kertas sobek (pop, bukan write-on) ---------- */
+const labels = [];  // {mesh, t0, rot}
+function addLabel(word, cx, y, t0, { bg = NAVY, color = CREAM, h = 1.55, style = 'serif', rot = -0.03, seed = 3 } = {}, parent = scene, z = 0.3) {
+  if (parent === scene) h *= 1.35;
+  const px = style === 'script' ? 190 : 140;
   const meas = document.createElement('canvas').getContext('2d');
   meas.font = FONT[style](px);
   const tw = Math.ceil(meas.measureText(word).width);
-  const w = tw + pad * 2, h = 250;
-  const tex = canvasTex(w, h, g => {
+  const W = tw + 190, H = 270;
+  const tex = canvasTex(W, H, g => {
+    g.save(); g.translate(14, 16); tornRect(g, 30, 30, W - 88, H - 88, seed);
+    g.fillStyle = 'rgba(60,40,20,.28)'; g.fill(); g.restore();
+    tornRect(g, 30, 30, W - 88, H - 88, seed); g.fillStyle = bg; g.fill();
     g.font = FONT[style](px); g.textAlign = 'center'; g.textBaseline = 'middle';
-    if (hero) { // chromatic fringe tipis merah/cyan
-      g.globalAlpha = 0.5; g.fillStyle = '#ff3355'; g.fillText(word, w/2 - 5, h/2 + 3);
-      g.fillStyle = '#22d3ee'; g.fillText(word, w/2 + 5, h/2 - 3); g.globalAlpha = 1;
-    }
-    g.shadowColor = color; g.shadowBlur = hero ? 42 : 26;
-    g.fillStyle = color;
-    g.fillText(word, w/2, h/2); g.fillText(word, w/2, h/2);
-    g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.92)';
-    g.fillText(word, w/2, h/2);
+    g.fillStyle = color; g.fillText(word, W / 2 - 14, H / 2 - 8);
   });
-  const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false });
-  m.userData.base = 1;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size * w / h, size), m);
-  mesh.userData = { baseW: size * w / h, baseH: size };
-  return mesh;
+  const m = plane(h * W / H, h, tex, cx, y, z, rot);
+  parent.add(m); labels.push({ mesh: m, t0, rot });
+  return m;
 }
 
-/* ---------- kata lirik: cue, pop easeOutBack, underline draw-on ---------- */
-const words = [];       // {mesh, cue, x, y, hero, underline}
-const heroCues = [];
-function addPhrase(zone, rows) {
-  for (const row of rows) {
-    const meshes = row.words.map(wd => {
-      const mesh = makeText(wd.w, wd);
-      return { ...wd, mesh };
-    });
-    const rawTotal = meshes.reduce((s, m) => s + m.mesh.userData.baseW, 0) + 0.22 * (meshes.length - 1);
-    const fit = Math.min(1, 8.0 / rawTotal); // baris lirik tidak boleh kepotong tepi frame
-    const total = rawTotal * fit;
-    let x = ZONE_X[zone] - total / 2;
-    for (const m of meshes) {
-      const cx = x + m.mesh.userData.baseW * fit / 2;
-      m.mesh.position.set(cx, row.y, 0.55);
-      m.mesh.visible = false;
-      scene.add(m.mesh);
-      let underline = null;
-      if (m.hero) {
-        heroCues.push(m.cue);
-        const uw = m.mesh.userData.baseW * fit * 0.94;
-        const pts = [];
-        for (let i = 0; i <= 24; i++) {
-          const u = i / 24;
-          pts.push([cx - uw/2 + uw * u, row.y - m.mesh.userData.baseH * fit * 0.52 + Math.sin(u * Math.PI) * 0.07, 0.5]);
-        }
-        underline = glowTube(pts, m.color || MAG, 0.03, 0.4);
-        underline.visible = false; scene.add(underline);
-      }
-      words.push({ mesh: m.mesh, cue: m.cue, x: cx, y: row.y, hero: !!m.hero, underline, fit });
-      x += (m.mesh.userData.baseW + 0.22) * fit;
-    }
-  }
-}
-const W = (w, cue, extra = {}) => ({ w, cue, ...extra });
-const H = (w, cue, color = MAG) => ({ w, cue, style: 'script', color, size: 1.18, hero: true });
-
-addPhrase(0, [
-  { y: -0.95, words: [W('Aku', 0.25), H('malu-malu', 0.85, CYAN)] },
-  { y: -2.25, words: [W('Ternyata', 2.15), W('aku', 2.85, { color: AMBER })] },
-]);
-addPhrase(1, [
-  { y: -0.85, words: [W('Aduh', 4.35), W('enggak', 4.85), W('mau', 5.35)] },
-  { y: -1.95, words: [W('jauh-jauh', 5.85, { color: AMBER }), W('dari', 6.5), H('kamu', 6.9)] },
-]);
-addPhrase(2, [
-  { y: -0.85, words: [W('Aduh', 8.35), W('enggak', 8.85), W('kuat', 9.35, { color: RED })] },
-  { y: -1.95, words: [W('aku', 9.95), W('dibebani', 10.35), H('rindu', 10.9)] },
-]);
-addPhrase(3, [
-  { y: -0.85, words: [W('Enggak', 12.3), W('mau', 12.8), H('kalau', 13.3, AMBER)] },
-  { y: -1.95, words: [W('enggak', 13.95), W('ada', 14.35), H('kamu', 14.6)] },
-]);
-addPhrase(4, [
-  { y: -0.85, words: [H('Cinta,', 15.9, MAG), H('cinta,', 16.45, CYAN)] },
-  { y: -2.0,  words: [W('aku', 17.0), W('nilai', 17.35), W('sepuluh', 17.7, { color: AMBER, size: 0.95 })] },
-]);
-addPhrase(5, [
-  { y: -0.85, words: [H('Ka-kamu', 18.9, CYAN), W('buat', 19.65), W('candu', 20.15, { color: MAG })] },
-  { y: -1.95, words: [H('Kamu', 20.85), W('yang', 21.45), W('kutunggu', 21.85)] },
-]);
-addPhrase(6, [
-  { y: -0.85, words: [W('Tetap', 23.3), H('rindu', 23.9), W('walau', 24.55)] },
-  { y: -1.95, words: [W('terus', 25.05), H('bertemu', 25.5, CYAN)] },
-]);
-addPhrase(7, [
-  { y: -0.8,  words: [H('Tu-tujuh', 26.9, AMBER), W('hari', 27.75)] },
-  { y: -1.95, words: [H('seminggu', 28.4, MAG)] },
-]);
-
-/* ---------- zona geometri ---------- */
-const zones = [];       // {group, reveal}
-const updaters = [];    // fn(t) dinamis per zona
-function newZone(i, reveal) {
-  const group = new THREE.Group();
-  group.position.x = ZONE_X[i]; group.visible = false;
-  scene.add(group);
-  zones.push({ group, reveal });
-  return group;
-}
-function label(parent, text, x, y, color = CYAN, size = 0.52, style = 'mono') {
-  const m = makeText(text, { style, color, size });
-  m.material.opacity = 1; m.position.set(x, y, 0.35); parent.add(m); return m;
-}
-function axes(parent, ox, oy, w = 2.9, h = 2.5) {
-  parent.add(straight([ox - w, oy, -0.15], [ox + w, oy, -0.15], '#7fb2e8', 0.022, 0.75));
-  parent.add(straight([ox, oy - 0.35, -0.15], [ox, oy + h, -0.15], '#7fb2e8', 0.022, 0.75));
-  for (let i = -2; i <= 2; i++) if (i !== 0)
-    parent.add(straight([ox + i, oy - 0.11, -0.15], [ox + i, oy + 0.11, -0.15], '#7fb2e8', 0.018, 0.6));
-}
-
-/* 1 — parabola y = x², titik berjalan + garis singgung */
-{
-  const g = newZone(0, -0.4);
-  axes(g, 0, 0.45);
-  const pts = [];
-  for (let i = 0; i <= 48; i++) { const x = -2.45 + i / 48 * 4.9; pts.push([x, 0.45 + 0.34 * x * x, 0]); }
-  g.add(glowTube(pts, CYAN, 0.045, 0.38));
-  const ghost = pts.map(p => [p[0], 0.45 - 0.20 * p[0] * p[0] * 0.4, -0.3]);
-  g.add(glowTube(ghost, VIOLET, 0.025, 0.18));
-  const pt = dot(0, 0.45, 0.15, AMBER, 0.13); g.add(pt);
-  const tangent = straight([-1, 0, 0.1], [1, 0, 0.1], AMBER, 0.026, 0.85); g.add(tangent);
-  label(g, 'y = x²', 2.05, 3.15, CYAN, 0.62);
-  label(g, 'f(x)', -2.75, 3.0, '#9fc6f2', 0.44);
-  label(g, 'x', 3.15, 0.45, '#9fc6f2', 0.42); label(g, 'y', 0.32, 3.25, '#9fc6f2', 0.42);
-  updaters.push(t => {
-    const x = Math.sin(t * 0.85) * 2.05, y = 0.45 + 0.34 * x * x;
-    pt.position.set(x, y, 0.15);
-    const slope = 0.68 * x, ang = Math.atan(slope);
-    tangent.position.set(x, y, 0); tangent.rotation.z = ang;
-  });
-}
-/* 2 — waves sinus & kosinus beranimasi */
-{
-  const g = newZone(1, 3.3);
-  axes(g, 0, 0.55, 3.4, 2.9);
-  const sinGlow = waveRibbon(CYAN, 0.30, 0.22, true); sinGlow.position.set(0, 2.05, -0.05);
-  const sinCore = waveRibbon('#a5f3fc', 0.075, 0.98, false); sinCore.position.set(0, 2.05, 0);
-  const cosGlow = waveRibbon(MAG, 0.26, 0.20, true); cosGlow.position.set(0, 1.05, -0.05);
-  const cosCore = waveRibbon('#fbcfe8', 0.065, 0.95, false); cosCore.position.set(0, 1.05, 0);
-  g.add(sinGlow, sinCore, cosGlow, cosCore);
-  const rings = [];
-  for (let i = 0; i < 3; i++) {
-    const pts = [];
-    for (let j = 0; j <= 40; j++) { const a = j / 40 * Math.PI * 2; pts.push([Math.cos(a), Math.sin(a), 0]); }
-    const ring = glowTube(pts, CYAN, 0.02, 0.3, true);
-    ring.position.set(2.55, 2.9, -0.2); g.add(ring); rings.push(ring);
-  }
-  label(g, 'v = λf', -2.55, 3.25, AMBER, 0.6);
-  label(g, 'sin θ', 2.9, 2.35, CYAN, 0.46); label(g, 'cos θ', 2.9, 0.72, MAG, 0.46);
-  updaters.push(t => {
-    const ph = t * 3.4;
-    const sFn = x => Math.sin(x * 1.9 - ph) * 0.52;
-    const cFn = x => Math.cos(x * 1.9 - ph * 0.92) * 0.44;
-    sinGlow.userData.update(sFn); sinCore.userData.update(sFn);
-    cosGlow.userData.update(cFn); cosCore.userData.update(cFn);
-    rings.forEach((r, i) => {
-      const u = ((t * 0.45 + i / 3) % 1);
-      r.scale.setScalar(0.25 + u * 1.05);
-      r.traverse(o => { if (o.material) o.material.opacity = o.material.userData.base * (1 - u); });
-    });
-  });
-}
-/* 3 — lingkaran satuan trigonometri + segitiga */
-{
-  const g = newZone(2, 7.3);
-  const C = [-0.85, 1.72], R = 1.42;
-  axes(g, C[0], C[1], 2.0, 1.9);
-  const circ = [];
-  for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2; circ.push([C[0] + Math.cos(a) * R, C[1] + Math.sin(a) * R, 0]); }
-  g.add(glowTube(circ, CYAN, 0.04, 0.36));
-  const arc = [];
-  for (let i = 0; i <= 24; i++) { const a = i / 24 * 0.85; arc.push([C[0] + Math.cos(a) * 0.52, C[1] + Math.sin(a) * 0.52, 0.12]); }
-  g.add(glowTube(arc, AMBER, 0.032, 0.4));
-  const pt = dot(0, 0, 0.15, MAG, 0.12); g.add(pt);
-  const radius = straight([0, 0, 0.1], [R, 0, 0.1], MAG, 0.035, 0.95);
-  radius.position.set(C[0], C[1], 0); g.add(radius);
-  const projX = straight([0, 0, 0.05], [0, 1, 0.05], MINT, 0.026, 0.85); g.add(projX);
-  const projY = straight([0, 0, 0.05], [1, 0, 0.05], AMBER, 0.026, 0.85); g.add(projY);
-  // segitiga geometri di kanan
-  const tri = [[1.55, 0.75, 0], [3.05, 0.75, 0], [3.05, 2.75, 0], [1.55, 0.75, 0]];
-  g.add(glowTube(tri, VIOLET, 0.038, 0.32));
-  g.add(straight([2.72, 0.75, 0.05], [2.72, 1.08, 0.05], CHALK, 0.02, 0.8));
-  g.add(straight([2.72, 1.08, 0.05], [3.05, 1.08, 0.05], CHALK, 0.02, 0.8));
-  label(g, 'θ', C[0] + 0.78, C[1] + 0.30, AMBER, 0.55, 'serif');
-  label(g, 'r = 1', C[0] - 1.15, C[1] + 1.78, CYAN, 0.48);
-  label(g, 'a²+b²=c²', 2.28, 3.25, VIOLET, 0.52);
-  label(g, 'sin', C[0] + 1.72, C[1] + 0.75, MINT, 0.42);
-  label(g, 'cos', C[0] + 0.72, C[1] - 0.38, AMBER, 0.42);
-  updaters.push(t => {
-    const a = 0.85 + Math.sin(t * 0.55) * 0.38;
-    const px = C[0] + Math.cos(a) * R, py = C[1] + Math.sin(a) * R;
-    pt.position.set(px, py, 0.15); radius.rotation.z = a;
-    projX.position.set(px, C[1], 0); projX.scale.y = py - C[1];
-    projY.position.set(C[0], py, 0); projY.scale.x = px - C[0];
-  });
-}
-/* 4 — vektor gaya F = m·a */
-{
-  const g = newZone(3, 11.3);
-  axes(g, -2.2, 0.55, 1.2, 3.0);
-  const O = [-2.2, 0.75, 0.1];
-  g.add(arrow(O, [1.55, 3.05, 0.15], MAG, 0.062));
-  g.add(arrow(O, [1.55, 0.75, 0.1], CYAN, 0.045));
-  g.add(arrow(O, [-2.2, 3.05, 0.1], AMBER, 0.045));
-  g.add(straight([1.55, 0.75, -0.05], [1.55, 3.05, -0.05], '#8fb8e8', 0.02, 0.55));
-  g.add(straight([-2.2, 3.05, -0.05], [1.55, 3.05, -0.05], '#8fb8e8', 0.02, 0.55));
-  const mass = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x1d4e79, roughness: 0.35, metalness: 0.15,
-      transparent: true, opacity: 1, emissive: 0x0b2c4d }));
-  mass.material.userData.base = 1;
-  mass.position.set(-2.2, 0.75, -0.25); mass.rotation.y = 0.35; g.add(mass);
-  label(g, 'F = m·a', 0.55, 3.55, MAG, 0.78);
-  label(g, 'Fx', 0.1, 0.28, CYAN, 0.46); label(g, 'Fy', -2.85, 2.0, AMBER, 0.46);
-  label(g, 'ΣF', 2.45, 1.7, CHALK, 0.6, 'serif');
-  label(g, 'm', -2.2, 0.75, CHALK, 0.5);
-  updaters.push(t => { mass.rotation.y = 0.35 + Math.sin(t * 0.8) * 0.14; });
-}
-/* 5 — pendulum + pegas Hooke + angka 10 */
-{
-  const g = newZone(4, 14.9);
-  const pivot = [-1.55, 3.35, 0];
-  g.add(straight([-2.9, 3.35, -0.1], [-0.2, 3.35, -0.1], '#8fb8e8', 0.03, 0.8));
-  const pend = new THREE.Group(); pend.position.set(...pivot);
-  pend.add(straight([0, 0, 0], [0, -2.15, 0], CHALK, 0.026, 0.9));
-  pend.add(dot(0, -2.3, 0.1, AMBER, 0.30));
-  g.add(pend);
-  const arcPts = [];
-  for (let i = 0; i <= 32; i++) { const a = -0.62 + i / 32 * 1.24;
-    arcPts.push([pivot[0] + Math.sin(a) * 2.3, pivot[1] - Math.cos(a) * 2.3, -0.25]); }
-  g.add(glowTube(arcPts, CYAN, 0.024, 0.3));
-  // pegas helix horizontal + massa
-  const helix = [];
-  for (let i = 0; i <= 140; i++) { const u = i / 140;
-    helix.push([0.55 + u * 1.9, 2.35 + Math.cos(u * Math.PI * 14) * 0.30, Math.sin(u * Math.PI * 14) * 0.30]); }
-  const spring = glowTube(helix, MINT, 0.032, 0.36); g.add(spring);
-  g.add(straight([0.35, 1.75, -0.1], [0.35, 2.95, -0.1], '#8fb8e8', 0.035, 0.85));
-  const block = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x7c2d4e, roughness: 0.4, transparent: true,
-      opacity: 1, emissive: 0x3d0f24 }));
-  block.material.userData.base = 1; block.position.set(2.85, 2.35, 0); g.add(block);
-  const ten = makeText('10', { style: 'sans', color: AMBER, size: 1.5, hero: true });
-  ten.position.set(1.55, 0.85, 0.4); ten.visible = false; g.add(ten);
-  label(g, 'T = 2π√(L/g)', -1.55, 0.18, CYAN, 0.46);
-  label(g, 'F = −k·x', 1.7, 3.35, MINT, 0.54);
-  updaters.push(t => {
-    pend.rotation.z = Math.sin(t * 2.35) * 0.52;
-    const stretch = 1 + Math.sin(t * 3.1) * 0.13;
-    spring.scale.x = stretch; spring.position.x = 0.55 * (1 - stretch);
-    block.position.x = 0.55 + 1.9 * stretch + 0.42;
-    const u = seg(t, 17.7, 18.15);
-    ten.visible = t >= 17.7;
-    if (ten.visible) { const s = backOut(u); ten.scale.setScalar(Math.max(0.001, s));
-      ten.material.opacity = easeOutExpo(u); ten.rotation.z = (1 - u) * -0.14; }
-  });
-}
-/* 6 — orbit atom */
-{
-  const g = newZone(5, 17.9);
-  const C = [0, 1.78, 0];
-  g.add(glowSprite(AMBER, 2.0, 0.28)).children;
-  g.children[g.children.length - 1].position.set(...C);
-  const nucleus = new THREE.Group(); nucleus.position.set(...C);
-  [[0,0,0,AMBER],[-0.34,0.2,0.1,RED],[0.36,0.18,-0.05,CYAN],[-0.15,-0.34,0.12,CYAN],
-   [0.3,-0.3,0.05,AMBER],[0.02,0.42,-0.1,RED]].forEach(([x,y,z,c]) =>
-    nucleus.add(dot(x, y, z, c, 0.24)));
-  g.add(nucleus);
-  const orbits = [], electrons = [];
-  [CYAN, MAG, MINT].forEach((color, i) => {
-    const holder = new THREE.Group(); holder.position.set(...C);
-    holder.rotation.set(1.15 + i * 0.55, i * 1.05, i * 0.7);
-    const pts = [];
-    for (let j = 0; j <= 72; j++) { const a = j / 72 * Math.PI * 2;
-      pts.push([Math.cos(a) * 2.55, Math.sin(a) * 1.05, 0]); }
-    holder.add(glowTube(pts, color, 0.028, 0.34, true));
-    const e = dot(2.55, 0, 0, color, 0.14); holder.add(e);
-    g.add(holder); orbits.push(holder); electrons.push(e);
-  });
-  label(g, 'e⁻', 2.95, 3.35, CYAN, 0.6);
-  label(g, 'E = hf', -2.75, 3.3, AMBER, 0.54);
-  label(g, 'inti atom', 0, -0.05, '#9fc6f2', 0.42, 'serif');
-  updaters.push(t => {
-    nucleus.rotation.z = t * 0.35; nucleus.rotation.y = t * 0.22;
-    electrons.forEach((e, i) => {
-      const a = t * (1.55 - i * 0.28) + i * 2.1;
-      e.position.set(Math.cos(a) * 2.55, Math.sin(a) * 1.05, 0);
-    });
-    orbits.forEach((o, i) => { o.rotation.z = i * 0.7 + Math.sin(t * 0.4 + i) * 0.10; });
-  });
-}
-/* 7 — prisma + spektrum cahaya */
-{
-  const g = newZone(6, 22.3);
-  const tri = [[-1.15, 0.75, 0], [0.55, 0.75, 0], [-0.3, 2.95, 0], [-1.15, 0.75, 0]];
-  const prismShape = new THREE.Shape();
-  prismShape.moveTo(-1.15, 0.75); prismShape.lineTo(0.55, 0.75); prismShape.lineTo(-0.3, 2.95); prismShape.closePath();
-  const prism = new THREE.Mesh(new THREE.ExtrudeGeometry(prismShape, { depth: 0.55, bevelEnabled: false }),
-    new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.30,
-      roughness: 0.12, metalness: 0.05, emissive: 0x123a5e, depthWrite: false }));
-  prism.material.userData.base = 0.30; prism.position.z = -0.28; g.add(prism);
-  g.add(glowTube(tri, '#cfeaff', 0.04, 0.4));
-  g.add(arrow([-3.35, 2.15, 0.1], [-0.72, 1.78, 0.1], '#ffffff', 0.045));
-  const spectrum = ['#fb7185', '#fbbf24', '#34d399', '#22d3ee', '#a78bfa'];
-  spectrum.forEach((color, i) => {
-    const y = 2.15 - i * 0.34;
-    g.add(glowTube([[0.05, 1.62, 0.05], [1.5, y - 0.25, 0.05], [3.35, y - 0.55, 0.05]], color, 0.045, 0.42));
-    const s = glowSprite(color, 1.15, 0.4); s.position.set(3.35, y - 0.55, 0); g.add(s);
-  });
-  label(g, 'n = c/v', -2.45, 3.3, CHALK, 0.56);
-  label(g, 'λ', 2.9, 3.25, VIOLET, 0.72, 'serif');
-  label(g, 'cahaya', -2.6, 1.55, '#cfeaff', 0.44, 'serif');
-  updaters.push(t => { prism.rotation.y = Math.sin(t * 0.7) * 0.10; });
-}
-/* 8 — proyektil + medan magnet + kolase rumus + angka 1–7 */
-const numberMeshes = [];
-{
-  const g = newZone(7, 25.9);
-  axes(g, -2.6, 0.35, 0.7, 2.6);
-  const arc = [];
-  for (let i = 0; i <= 48; i++) { const u = i / 48;
-    arc.push([-2.6 + u * 4.6, 0.35 + Math.sin(u * Math.PI) * 2.35, 0]); }
-  g.add(glowTube(arc, AMBER, 0.04, 0.38));
-  const ball = dot(-2.6, 0.35, 0.15, MAG, 0.16); g.add(ball);
-  g.add(arrow([-2.6, 0.35, 0.1], [-1.35, 1.75, 0.1], CYAN, 0.045));
-  label(g, 'v₀', -1.15, 1.95, CYAN, 0.52);
-  label(g, 'g = 9,8 m/s²', 0.55, 3.35, AMBER, 0.5);
-  // garis medan magnet melengkung di kanan atas
-  for (let i = 0; i < 3; i++) {
-    const pts = [];
-    for (let j = 0; j <= 36; j++) { const u = j / 36;
-      pts.push([2.35 + Math.sin(u * Math.PI) * (0.45 + i * 0.34), 0.75 + u * 2.15, -0.35 - i * 0.08]); }
-    g.add(glowTube(pts, VIOLET, 0.024, 0.3));
-  }
-  label(g, 'N', 2.35, 3.25, RED, 0.55, 'sans'); label(g, 'S', 2.35, 0.35, CYAN, 0.55, 'sans');
-  // kolase rumus penutup
-  const formulas = [['∫', -3.05, 2.55, CYAN, 1.05], ['π', -3.15, 1.15, MAG, 0.95],
-    ['√x', 3.05, 2.1, MINT, 0.7], ['∞', 3.1, 1.0, AMBER, 0.95],
-    ['E = mc²', -1.15, -0.05, CHALK, 0.62]];
-  const formulaMeshes = formulas.map(([txt, x, y, c, s], i) => {
-    const m = label(g, txt, x, y, c, s, i === 4 ? 'mono' : 'serif');
-    m.visible = false; return { m, cue: 28.45 + i * 0.13 };
-  });
-  // strip angka 1–7
-  for (let i = 0; i < 7; i++) {
-    const m = makeText(String(i + 1), { style: 'sans', size: 0.62,
-      color: [CYAN, MAG, AMBER, MINT, VIOLET, RED, CYAN][i] });
-    m.position.set(-2.4 + i * 0.8, -2.95, 0.55); m.visible = false;
-    g.add(m); numberMeshes.push({ m, cue: 28.55 + i * 0.11 });
-  }
-  updaters.push(t => {
-    const u = ((t - 26.15) % 3.6) / 3.6;
-    ball.position.set(-2.6 + u * 4.6, 0.35 + Math.sin(u * Math.PI) * 2.35, 0.15);
-    for (const f of formulaMeshes) {
-      f.m.visible = t >= f.cue;
-      if (f.m.visible) { const s = backOut(seg(t, f.cue, f.cue + 0.45));
-        f.m.scale.setScalar(Math.max(0.001, s)); f.m.material.opacity = easeOutExpo(seg(t, f.cue, f.cue + 0.4)); }
-    }
-    for (const n of numberMeshes) {
-      n.m.visible = t >= n.cue;
-      if (n.m.visible) { const s = backOut(seg(t, n.cue, n.cue + 0.4));
-        n.m.scale.setScalar(Math.max(0.001, s)); n.m.material.opacity = easeOutExpo(seg(t, n.cue, n.cue + 0.35)); }
-    }
-  });
-}
-
-/* ---------- partikel titik data / bintang (seeded) ---------- */
-let particleMat;
-{
-  const N = 520, pos = new Float32Array(N * 3);
+/* ---------- pita garis (underline / lingkaran / kurva) draw-on ---------- */
+const ribbons = []; // {mesh, idxCount, t0, t1}
+function ribbon(points, width, color, opacity = 1, additive = false) {
+  const N = points.length, pos = new Float32Array(N * 2 * 3), idx = [];
   for (let i = 0; i < N; i++) {
-    pos[i*3] = -7 + hash(i) * 92; pos[i*3+1] = -4.2 + hash(i + 700) * 9.4;
-    pos[i*3+2] = -2.6 + hash(i + 1400) * 3.4;
+    const p = points[i], q = points[Math.min(i + 1, N - 1)], r = points[Math.max(i - 1, 0)];
+    let dx = q[0] - r[0], dy = q[1] - r[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+    pos.set([p[0] - dy * width / 2, p[1] + dx * width / 2, p[2] || 0,
+             p[0] + dy * width / 2, p[1] - dx * width / 2, p[2] || 0], i * 6);
+    if (i < N - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  particleMat = new THREE.PointsMaterial({ color: 0x9fd8ff, size: 0.055, transparent: true,
-    opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
-  const points = new THREE.Points(geo, particleMat);
-  points.frustumCulled = false; scene.add(points);
+  geo.setIndex(idx);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  mesh.renderOrder = order++; mesh.frustumCulled = false;
+  return { mesh, idxCount: idx.length };
+}
+function addUnderline(cx, y, len, t0, t1, color = RED, parent = scene, z = 0.32) {
+  const pts = []; for (let i = 0; i <= 40; i++) { const u = i / 40; pts.push([cx - len / 2 + len * u, y + Math.sin(u * 9) * 0.05 - u * 0.08, z]); }
+  const r = ribbon(pts, 0.075, color); parent.add(r.mesh); ribbons.push({ ...r, t0, t1 });
+  const pts2 = pts.map(p => [p[0], p[1] - 0.17, z]);
+  const r2 = ribbon(pts2, 0.05, color, 0.75); parent.add(r2.mesh); ribbons.push({ ...r2, t0: t0 + 0.08, t1: t1 + 0.08 });
+}
+function addCircle(cx, y, rx, ry, t0, t1, color = RED, parent = scene, z = 0.32) {
+  const pts = []; for (let i = 0; i <= 90; i++) { const a = -0.4 + (i / 90) * Math.PI * 2.12;
+    pts.push([cx + Math.cos(a) * rx * (1 + 0.02 * Math.sin(a * 3)), y + Math.sin(a) * ry, z]); }
+  const r = ribbon(pts, 0.07, color); parent.add(r.mesh); ribbons.push({ ...r, t0, t1 });
+}
+/* kurva sinus glow beranimasi = benang penghubung antar frasa */
+const waves = [];
+function addWave(x0, y, len, cue, amp = 0.42, color = 0x0891b2) {
+  const N = 90;
+  const mk = (width, opacity, additive) => {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 2 * 3), 3));
+    const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity,
+      depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    mesh.renderOrder = order++; mesh.frustumCulled = false; scene.add(mesh);
+    return { mesh, idxCount: idx.length };
+  };
+  waves.push({ core: mk(0.09, 0.95, false), glow: mk(0.3, 0.22, true), x0, y, len, amp, cue, N });
 }
 
-/* ---------- kamera: rail kontinu antar zona, tanpa cut ----------
-   dwell di zona (lirik tampil), lalu glide ke zona berikut.
-   Posisi x diinterpolasi glide (kecepatan tak nol di batas),
-   z menjauh saat travel (pull-back), sway/roll halus, punch
-   FOV kecil di cue kata hero lalu settle. */
-const STOPS = [ // [mulai dwell, akhir dwell, zone]
-  [0.0, 3.25, 0], [4.25, 7.25, 1], [8.25, 11.25, 2], [12.25, 14.85, 3],
-  [15.85, 17.85, 4], [18.85, 22.25, 5], [23.25, 25.85, 6], [26.85, 30.7, 7],
+/* ---------- gambar diagram (canvas 2D, gaya kertas) ---------- */
+function axes(g, cx, cy, s, color = 'rgba(35,32,42,.55)') {
+  g.strokeStyle = color; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(cx - s, cy); g.lineTo(cx + s, cy); g.moveTo(cx, cy + s); g.lineTo(cx, cy - s); g.stroke();
+  g.fillStyle = color;
+  g.beginPath(); g.moveTo(cx + s, cy); g.lineTo(cx + s - 14, cy - 7); g.lineTo(cx + s - 14, cy + 7); g.fill();
+  g.beginPath(); g.moveTo(cx, cy - s); g.lineTo(cx - 7, cy - s + 14); g.lineTo(cx + 7, cy - s + 14); g.fill();
+}
+function drawDiagram(g, type, x, y, w, h) {
+  const cx = x + w / 2, cy = y + h / 2, s = Math.min(w, h) / 2 - 26;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (type === 'parabola') {
+    axes(g, cx, cy + s * 0.55, s);
+    g.strokeStyle = CYAN; g.lineWidth = 9; g.shadowColor = 'rgba(8,145,178,.6)'; g.shadowBlur = 14;
+    g.beginPath(); for (let i = 0; i <= 60; i++) { const u = -1 + 2 * i / 60; const px = cx + u * s * 0.92, py = cy + s * 0.55 - u * u * s * 1.25; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+    g.shadowBlur = 0; g.fillStyle = RED; g.beginPath(); g.arc(cx + s * 0.55, cy + s * 0.55 - 0.3 * s * 1.25, 13, 0, 7); g.fill();
+    g.font = `italic 800 54px 'Playfair Display', serif`; g.fillStyle = NAVY; g.fillText('y = x²', x + 34, y + 66);
+  } else if (type === 'sine') {
+    axes(g, cx, cy, s);
+    for (const [col, ph, lw] of [[CYAN, 0, 9], [RED, 1.4, 6]]) {
+      g.strokeStyle = col; g.lineWidth = lw; g.shadowColor = col; g.shadowBlur = 12;
+      g.beginPath(); for (let i = 0; i <= 90; i++) { const u = i / 90; const px = x + 24 + u * (w - 48), py = cy - Math.sin(u * Math.PI * 4 + ph) * s * 0.62; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+    }
+    g.shadowBlur = 0; g.font = `italic 800 50px 'Playfair Display', serif`; g.fillStyle = NAVY; g.fillText('v = λf', x + 34, y + 64);
+  } else if (type === 'triangle') {
+    const ax = cx - s * 0.85, ay = cy + s * 0.7, bx = cx + s * 0.85, by = cy + s * 0.7, tx = cx - s * 0.85, ty = cy - s * 0.85;
+    g.strokeStyle = NAVY; g.lineWidth = 9; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(tx, ty); g.closePath(); g.stroke();
+    g.strokeStyle = RED; g.lineWidth = 6; g.beginPath(); g.arc(bx, by, s * 0.42, Math.PI, Math.PI * 1.38); g.stroke();
+    g.strokeStyle = CYAN; g.lineWidth = 5; g.strokeRect(ax, ay - 44, 44, 44);
+    g.font = `700 58px Caveat, cursive`; g.fillStyle = RED; g.fillText('θ', bx - s * 0.52, by - 18);
+    g.font = `italic 800 46px 'Playfair Display', serif`; g.fillStyle = NAVY; g.fillText('a²+b²=c²', cx - 90, y + 58);
+  } else if (type === 'pendulum') {
+    const px = cx, py = y + 40, L = h - 150, ang = 0.55;
+    const bx = px + Math.sin(ang) * L, by = py + Math.cos(ang) * L;
+    g.strokeStyle = 'rgba(35,32,42,.4)'; g.lineWidth = 4; g.setLineDash([10, 10]);
+    g.beginPath(); g.moveTo(px, py); g.lineTo(px, py + L); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = NAVY; g.lineWidth = 6; g.beginPath(); g.moveTo(px, py); g.lineTo(bx, by); g.stroke();
+    g.strokeStyle = RED; g.lineWidth = 5; g.beginPath(); g.arc(px, py, 95, Math.PI / 2 - ang, Math.PI / 2); g.stroke();
+    const grad = g.createRadialGradient(bx - 14, by - 14, 6, bx, by, 52);
+    grad.addColorStop(0, '#fbbf24'); grad.addColorStop(1, '#b45309');
+    g.fillStyle = grad; g.beginPath(); g.arc(bx, by, 50, 0, 7); g.fill();
+    g.fillStyle = NAVY; g.beginPath(); g.arc(px, py, 13, 0, 7); g.fill();
+    g.font = `italic 800 48px 'Playfair Display', serif`; g.fillStyle = NAVY; g.fillText('T = 2π√(L/g)', x + 30, y + h - 34);
+  } else if (type === 'prism') {
+    const tx = cx, ty = y + 60, lx = cx - s * 0.9, rx = cx + s * 0.9, by = y + h - 90;
+    g.fillStyle = 'rgba(8,145,178,.16)'; g.strokeStyle = NAVY; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(tx, ty); g.lineTo(rx, by); g.lineTo(lx, by); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = '#f59e0b'; g.lineWidth = 9; g.shadowColor = '#f59e0b'; g.shadowBlur = 14;
+    g.beginPath(); g.moveTo(x + 16, cy - 30); g.lineTo(cx - s * 0.42, cy + 6); g.stroke();
+    const cols = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6'];
+    cols.forEach((c, i) => { g.strokeStyle = c; g.shadowColor = c; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(cx + s * 0.38, cy + 22); g.lineTo(x + w - 18, cy - 66 + i * 30); g.stroke(); });
+    g.shadowBlur = 0;
+  } else if (type === 'orbit') {
+    g.save(); g.translate(cx, cy);
+    for (let i = 0; i < 3; i++) {
+      g.save(); g.rotate(i * Math.PI / 3);
+      g.strokeStyle = CYAN; g.lineWidth = 6; g.shadowColor = 'rgba(8,145,178,.7)'; g.shadowBlur = 12;
+      g.beginPath(); g.ellipse(0, 0, s * 0.98, s * 0.4, 0, 0, 7); g.stroke();
+      const a = 0.8 + i * 2.1; g.fillStyle = RED; g.shadowBlur = 0;
+      g.beginPath(); g.arc(Math.cos(a) * s * 0.98, Math.sin(a) * s * 0.4, 16, 0, 7); g.fill();
+      g.restore();
+    }
+    const grad = g.createRadialGradient(-12, -12, 4, 0, 0, 46);
+    grad.addColorStop(0, '#fde68a'); grad.addColorStop(1, '#d97706');
+    g.fillStyle = grad; g.beginPath(); g.arc(0, 0, 42, 0, 7); g.fill();
+    g.restore();
+    g.font = `italic 800 48px 'Playfair Display', serif`; g.fillStyle = NAVY; g.fillText('E = mc²', x + 34, y + 62);
+  }
+  g.restore();
+}
+
+/* lingkaran satuan besar = pengganti vinyl (cakram gelap + trigonometri) */
+const unitDiscs = [];
+function addUnitCircle(cx, y, r, z = 0.1) {
+  const S = 900;
+  const tex = canvasTex(S, S, g => {
+    const c = S / 2;
+    g.save(); g.translate(16, 20); g.fillStyle = 'rgba(60,40,20,.30)';
+    g.beginPath(); g.arc(c, c, c - 26, 0, 7); g.fill(); g.restore();
+    const grad = g.createRadialGradient(c - 120, c - 140, 60, c, c, c - 20);
+    grad.addColorStop(0, '#2b4a73'); grad.addColorStop(0.7, NAVY2); grad.addColorStop(1, '#0a1a2c');
+    g.fillStyle = grad; g.beginPath(); g.arc(c, c, c - 24, 0, 7); g.fill();
+    g.strokeStyle = 'rgba(247,240,220,.14)'; g.lineWidth = 3;
+    for (const rr2 of [0.86, 0.68, 0.5]) { g.beginPath(); g.arc(c, c, (c - 24) * rr2, 0, 7); g.stroke(); }
+    axes(g, c, c, c - 70, 'rgba(247,240,220,.75)');
+    g.strokeStyle = '#22d3ee'; g.lineWidth = 10; g.shadowColor = 'rgba(34,211,238,.9)'; g.shadowBlur = 22;
+    g.beginPath(); g.arc(c, c, (c - 24) * 0.78, 0, 7); g.stroke(); g.shadowBlur = 0;
+    const a = -0.72, R = (c - 24) * 0.78, px = c + Math.cos(a) * R, py = c + Math.sin(a) * R;
+    g.strokeStyle = '#fbbf24'; g.lineWidth = 8;
+    g.beginPath(); g.moveTo(c, c); g.lineTo(px, py); g.lineTo(px, c); g.closePath(); g.stroke();
+    g.strokeStyle = '#fb7185'; g.lineWidth = 6; g.beginPath(); g.arc(c, c, 120, a, 0); g.stroke();
+    g.fillStyle = '#fb7185'; g.beginPath(); g.arc(px, py, 17, 0, 7); g.fill();
+    g.font = `700 84px Caveat, cursive`; g.fillStyle = CREAM; g.fillText('θ', c + 138, c - 26);
+    g.font = `700 44px 'DejaVu Sans Mono', monospace`; g.fillStyle = 'rgba(247,240,220,.8)';
+    g.fillText('sin θ', px + 26, (py + c) / 2); g.fillText('cos θ', (px + c) / 2 - 60, c + 58);
+    g.fillStyle = RED; g.beginPath(); g.arc(c, c, 54, 0, 7); g.fill();
+    g.fillStyle = CREAM; g.font = `700 40px 'DejaVu Sans Mono', monospace`; g.textAlign = 'center';
+    g.fillText('r=1', c, c + 14);
+  });
+  const m = plane(r * 2, r * 2, tex, cx, y, z);
+  scene.add(m); unitDiscs.push(m); return m;
+}
+
+/* stiker datar: jangka, penggaris segitiga, magnet, bohlam */
+function addSticker(type, cx, y, size, rot = 0, z = 0.28) {
+  const S = 420;
+  const tex = canvasTex(S, S, g => {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.shadowColor = 'rgba(60,40,20,.4)'; g.shadowBlur = 10; g.shadowOffsetY = 8;
+    if (type === 'jangka') {
+      g.strokeStyle = NAVY; g.lineWidth = 26;
+      g.beginPath(); g.moveTo(210, 66); g.lineTo(112, 356); g.moveTo(210, 66); g.lineTo(312, 356); g.stroke();
+      g.strokeStyle = CYAN; g.lineWidth = 11;
+      g.beginPath(); g.arc(210, 356, 100, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+      g.fillStyle = RED; g.beginPath(); g.arc(210, 62, 30, 0, 7); g.fill();
+      g.fillStyle = CREAM; g.beginPath(); g.arc(210, 62, 13, 0, 7); g.fill();
+    } else if (type === 'penggaris') {
+      g.fillStyle = 'rgba(251,191,36,.92)'; g.strokeStyle = '#92400e'; g.lineWidth = 9;
+      g.beginPath(); g.moveTo(56, 360); g.lineTo(364, 360); g.lineTo(56, 56); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#f6efdb'; g.beginPath(); g.moveTo(120, 300); g.lineTo(246, 300); g.lineTo(120, 174); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#92400e'; g.lineWidth = 6;
+      for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(84 + i * 36, 360); g.lineTo(84 + i * 36, 360 - (i % 2 ? 20 : 34)); g.stroke(); }
+    } else if (type === 'magnet') {
+      g.lineWidth = 74; g.strokeStyle = RED;
+      g.beginPath(); g.arc(210, 196, 108, Math.PI, 0); g.stroke();
+      g.beginPath(); g.moveTo(102, 196); g.lineTo(102, 300); g.moveTo(318, 196); g.lineTo(318, 300); g.stroke();
+      g.lineWidth = 74; g.strokeStyle = '#e5e7eb';
+      g.beginPath(); g.moveTo(102, 292); g.lineTo(102, 348); g.moveTo(318, 292); g.lineTo(318, 348); g.stroke();
+      g.shadowBlur = 0; g.font = `800 56px 'DejaVu Sans', sans-serif`; g.fillStyle = NAVY; g.textAlign = 'center';
+      g.fillText('N', 102, 344); g.fillText('S', 318, 344);
+    } else if (type === 'bohlam') {
+      const grad = g.createRadialGradient(186, 150, 16, 210, 190, 128);
+      grad.addColorStop(0, '#fef9c3'); grad.addColorStop(1, '#f59e0b');
+      g.fillStyle = grad; g.strokeStyle = '#92400e'; g.lineWidth = 9;
+      g.beginPath(); g.arc(210, 188, 116, 0, 7); g.fill(); g.stroke();
+      g.strokeStyle = '#b45309'; g.lineWidth = 10;
+      g.beginPath(); g.moveTo(178, 268); g.lineTo(196, 196); g.lineTo(224, 196); g.lineTo(242, 268); g.stroke();
+      g.fillStyle = '#6b7280'; rr(g, 168, 292, 84, 66, 12); g.fill();
+      g.strokeStyle = '#f59e0b'; g.lineWidth = 11;
+      for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.4;
+        g.beginPath(); g.moveTo(210 + Math.cos(a) * 142, 188 + Math.sin(a) * 142);
+        g.lineTo(210 + Math.cos(a) * 176, 188 + Math.sin(a) * 176); g.stroke(); }
+    }
+  });
+  const m = plane(size, size, tex, cx, y, z, rot); scene.add(m); return m;
+}
+function addTape(cx, y, w = 1.7, rot = -0.5, parent = scene, z = 0.45) {
+  const tex = canvasTex(256, 96, g => {
+    g.fillStyle = 'rgba(233,220,180,.82)'; g.fillRect(0, 0, 256, 96);
+    g.fillStyle = 'rgba(255,255,255,.25)';
+    for (let i = 0; i < 60; i++) g.fillRect(hash(i) * 256, hash(i + 50) * 96, 22, 3);
+  });
+  const m = plane(w, w * 0.375, tex, cx, y, z, rot); parent.add(m); return m;
+}
+/* coretan rumus kecil di kanvas (texture pendukung, redup) */
+function addDoodle(txt, cx, y, h = 0.9, rot = -0.06) {
+  const w = makeWord(txt, { style: 'serif', color: 'rgba(23,58,94,.5)', h });
+  w.mesh.position.set(cx - w.mesh.userData.fullW / 2, y, 0.02);
+  w.mesh.rotation.z = rot; scene.add(w.mesh);
+  words.push({ ...w, t0: -10, t1: -9 });
+}
+
+/* ---------- kartu rumus besar (pengganti kaset) ---------- */
+function cardRumusTex(badge, diagramRight) {
+  return canvasTex(1024, 640, g => {
+    g.save(); g.translate(16, 20); rr(g, 26, 26, 972, 588, 42);
+    g.fillStyle = 'rgba(60,40,20,.35)'; g.fill(); g.restore();
+    rr(g, 26, 26, 972, 588, 42); g.fillStyle = NAVY2; g.fill();
+    g.strokeStyle = 'rgba(247,240,220,.25)'; g.lineWidth = 4; g.stroke();
+    rr(g, 58, 58, 908, 348, 26); g.fillStyle = CREAM; g.fill();
+    g.strokeStyle = 'rgba(23,58,94,.35)'; g.lineWidth = 3;
+    for (const yy of [150, 238, 326]) { g.beginPath(); g.moveTo(84, yy); g.lineTo(940, yy); g.stroke(); }
+    const dx = diagramRight ? 700 : 60;
+    rr(g, dx, 84, 232, 296, 18); g.fillStyle = '#e8f2f7'; g.fill();
+    g.strokeStyle = 'rgba(23,58,94,.4)'; g.stroke();
+    drawDiagram(g, 'orbit', dx + 8, 92, 216, 280);
+    g.fillStyle = RED; rr(g, diagramRight ? 84 : 876, 84, 64, 64, 10); g.fill();
+    g.fillStyle = CREAM; g.font = `800 44px 'DejaVu Sans', sans-serif`; g.textAlign = 'center';
+    g.fillText(badge, (diagramRight ? 84 : 876) + 32, 132);
+    const stripes = ['#0891b2', '#22d3ee', '#fbbf24', '#f97316', RED];
+    stripes.forEach((c, i) => { g.fillStyle = c; g.fillRect(58, 428 + i * 17, 908, 13); });
+    for (const rx of [300, 724]) {
+      g.fillStyle = '#0a1a2c'; g.beginPath(); g.arc(rx, 552, 46, 0, 7); g.fill();
+      g.strokeStyle = CREAM; g.lineWidth = 7;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3;
+        g.beginPath(); g.moveTo(rx, 552); g.lineTo(rx + Math.cos(a) * 38, 552 + Math.sin(a) * 38); g.stroke(); }
+      g.fillStyle = CREAM; g.beginPath(); g.arc(rx, 552, 13, 0, 7); g.fill();
+    }
+    g.fillStyle = 'rgba(247,240,220,.85)'; g.font = `700 34px 'DejaVu Sans Mono', monospace`; g.textAlign = 'center';
+    g.fillText('∫ dx · π · E=mc² · θ', 512, 566);
+  });
+}
+function rumusCard(badge, diagramRight) {
+  const grp = new THREE.Group();
+  const m = plane(9.2, 5.75, cardRumusTex(badge, diagramRight), 0, 0, 0);
+  grp.add(m); return grp;
+}
+
+/* ---------- kartu diagram (pengganti polaroid) ---------- */
+const cards = []; // {grp, mats, t0, rot, y}
+function diagramCard(type, num, cx, y, w, rot, t0, caption, capT0, capT1, capStyle = 'script') {
+  const grp = new THREE.Group(); grp.position.set(cx, y, 0.22); grp.rotation.z = rot;
+  const h = w * 1.25;
+  const tex = canvasTex(640, 800, g => {
+    g.save(); g.translate(14, 18); rr(g, 24, 24, 592, 752, 14);
+    g.fillStyle = 'rgba(60,40,20,.32)'; g.fill(); g.restore();
+    rr(g, 24, 24, 592, 752, 14); g.fillStyle = '#fffdf4'; g.fill();
+    rr(g, 52, 52, 536, 520, 8); g.fillStyle = '#eef4ee'; g.fill();
+    g.strokeStyle = 'rgba(70,130,180,.25)'; g.lineWidth = 2;
+    for (let i = 52; i < 588; i += 36) { g.beginPath(); g.moveTo(i, 52); g.lineTo(i, 572); g.stroke(); }
+    for (let i = 52; i < 572; i += 36) { g.beginPath(); g.moveTo(52, i); g.lineTo(588, i); g.stroke(); }
+    drawDiagram(g, type, 64, 64, 512, 496);
+    g.fillStyle = 'rgba(35,32,42,.65)'; g.font = `700 40px 'DejaVu Sans Mono', monospace`;
+    g.fillText(num + ' |', 58, 726);
+    g.font = `700 30px 'DejaVu Sans Mono', monospace`; g.fillText('35 mm', 516, 726);
+  });
+  const m = plane(w, h, tex, 0, 0, 0); grp.add(m);
+  addTape(0, h / 2 - 0.05, 1.9, -0.35, grp, 0.08);
+  const cap = addWord(caption, 0.35, -h / 2 + 0.78, capT0, capT1,
+    { style: capStyle, color: RED, h: 1.7, glow: true }, grp, 0.06);
+  scene.add(grp);
+  const mats = []; grp.traverse(o => { if (o.material) mats.push(o.material); });
+  cards.push({ grp, mats, t0, rot, y });
+  return grp;
+}
+
+/* ---------- kalender 1–7 ---------- */
+const calCanvas = document.createElement('canvas'); calCanvas.width = 1024; calCanvas.height = 256;
+const calTex = new THREE.CanvasTexture(calCanvas); calTex.colorSpace = THREE.SRGBColorSpace; calTex.anisotropy = 8;
+let calCount = -1;
+function drawCalendar(count) {
+  if (count === calCount) return; calCount = count;
+  const g = calCanvas.getContext('2d');
+  g.clearRect(0, 0, 1024, 256);
+  g.save(); g.translate(10, 14); rr(g, 20, 20, 984, 216, 12);
+  g.fillStyle = 'rgba(60,40,20,.3)'; g.fill(); g.restore();
+  rr(g, 20, 20, 984, 216, 12); g.fillStyle = '#fffdf4'; g.fill();
+  const days = ['SEN', 'SEL', 'RAB', 'KAM', 'JUM', 'SAB', 'MIN'];
+  days.forEach((d, i) => {
+    const cx = 92 + i * 140;
+    g.fillStyle = 'rgba(35,32,42,.6)'; g.font = `700 34px 'DejaVu Sans', sans-serif`; g.textAlign = 'center';
+    g.fillText(d, cx, 78);
+    g.fillStyle = i === 6 ? RED : INK; g.font = `800 76px 'DejaVu Sans', sans-serif`;
+    g.fillText(String(i + 1), cx, 182);
+    if (i < count) {
+      g.strokeStyle = RED; g.lineWidth = 7; g.beginPath();
+      g.ellipse(cx, 152, 52, 58, -0.12, 0, Math.PI * 2.05); g.stroke();
+    }
+    if (i < 6) { g.strokeStyle = 'rgba(35,32,42,.18)'; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(cx + 70, 36); g.lineTo(cx + 70, 220); g.stroke(); }
+  });
+  calTex.needsUpdate = true;
+}
+const calendar = plane(8.6, 2.15, calTex, 92, -79.2, 0.3, -0.015); scene.add(calendar);
+const CAL_CUES = [28.0, 28.18, 28.34, 28.48, 28.6, 28.74, 28.9];
+
+/* ================================================================
+   LAYOUT KANVAS — posisi & timing persis analisis per detik
+   ================================================================ */
+await Promise.all([
+  document.fonts.load('700 100px Caveat'),
+  document.fonts.load('italic 800 100px "Playfair Display"'),
+]).catch(() => {});
+
+/* 0–1,67s kartu rumus awal: "Aku malu-malu" */
+addUnitCircle(5.2, 4.6, 3.1, 0.02);
+const cardAwal = rumusCard('A', true);
+cardAwal.position.set(0, 0, 0.25); cardAwal.rotation.z = -0.045; scene.add(cardAwal);
+addWord('Aku', -2.6, 1.66, -0.6, 0.05, { style: 'serif', color: INK, h: 1.5 }, cardAwal, 0.06);
+addWord('malu-malu', 0.45, 1.62, 0.25, 1.33, { style: 'script', color: RED, h: 1.45, glow: true }, cardAwal, 0.06);
+addWord('01', -3.6, -3.9, 1.2, 1.4, { style: 'mono', color: 'rgba(23,58,94,.65)', h: 0.55 });
+
+/* 2–3s pita biru tua "Ternyata aku" */
+const bandTernyata = plane(13.5, 3.5, canvasTex(1024, 280, g => {
+  g.save(); g.translate(12, 16); tornRect(g, 24, 24, 976, 232, 7);
+  g.fillStyle = 'rgba(60,40,20,.3)'; g.fill(); g.restore();
+  tornRect(g, 24, 24, 976, 232, 7); g.fillStyle = NAVY; g.fill();
+  g.strokeStyle = 'rgba(247,240,220,.5)'; g.lineWidth = 4;
+  for (const yy of [224, 240]) { g.beginPath(); g.moveTo(40, yy); g.lineTo(984, yy); g.stroke(); }
+}), 0, -11, 0.12, -0.012);
+scene.add(bandTernyata);
+addTape(-4.6, -9.55, 1.8, -0.55);
+addWord('Ternyata', -1.7, -10.95, 2.05, 2.75, { style: 'serif', color: CREAM, h: 1.5 });
+addWord('aku', 3.0, -11.05, 2.6, 3.0, { style: 'script', color: '#fda4af', h: 1.6, glow: true });
+
+/* 3,33–4,67s "Aduh enggak mau" */
+addSticker('penggaris', 16.9, -7.1, 2.0, 0.4);
+addWord('Aduh', 12, -8.9, 3.2, 3.67, { style: 'serif', color: RED, h: 2.35, rot: -0.03 });
+addLabel('enggak', 12, -11.15, 3.85, { h: 1.6, seed: 11 });
+addWord('mau', 12, -13.45, 4.15, 4.67, { style: 'script', color: INK, h: 2.3 });
+addUnderline(12, -14.75, 3.4, 4.5, 4.85);
+addWave(8.2, -15.7, 8.5, 4.55);
+
+/* 5–6,67s "jauh" dilingkari, "Jauh dari" + lingkaran satuan */
+addSticker('jangka', 27.6, -7.3, 1.9, -0.25);
+addWord('jauh', 24, -11, 5.05, 5.5, { style: 'script', color: RED, h: 2.7, glow: true });
+addCircle(24, -11.05, 2.95, 2.0, 5.5, 6.05);
+addWave(20.2, -14.1, 8, 5.3);
+addWord('Jauh', 32.4, -9.2, 5.9, 6.3, { style: 'serif', color: INK, h: 2.25, rot: -0.04 });
+addWord('dari', 33, -11.9, 6.25, 6.67, { style: 'serif', color: INK, h: 2.0 });
+addUnitCircle(38.5, -12.3, 3.55);
+
+/* 7–7,67s label "kamu" di atas lingkaran satuan */
+addLabel('kamu', 38.5, -12.3, 6.85, { bg: CREAM, color: RED, h: 2.0, style: 'script', seed: 21 });
+addUnderline(38.5, -13.55, 4.3, 7.2, 7.6);
+addWave(35, -16.9, 8, 7.4);
+
+/* 8–9s "Aduh enggak kuat" + kartu diagram 01 */
+addLabel('Aduh', 34.6, -20.8, 7.9, { h: 1.75, seed: 31 });
+addWord('enggak', 34.6, -22.95, 8.2, 8.67, { style: 'serif', color: INK, h: 1.95 });
+addWord('kuat', 34.6, -25.1, 8.7, 9.05, { style: 'script', color: RED, h: 2.15, glow: true });
+diagramCard('parabola', '01', 39.9, -23.5, 4.8, 0.05, 8.55, 'y=x²', 9.0, 9.35, 'serif');
+addSticker('magnet', 39.6, -28.7, 1.7, 0.15);
+
+/* 9,33–11,67s "Aku dibebani rindu" */
+addLabel('Aku', 46, -21.2, 9.25, { h: 1.3, seed: 41 });
+addWord('dibebani', 46.0, -23.4, 9.8, 10.8, { style: 'serif', color: INK, h: 1.32 });
+addWord('rindu', 46.0, -25.65, 10.9, 11.4, { style: 'script', color: RED, h: 1.65, glow: true });
+addUnderline(46, -26.75, 3.8, 11.35, 11.75);
+addWave(42.2, -27.9, 8.5, 11.3);
+
+/* 12–13,67s "Enggak mau kalau" */
+addLabel('Enggak', 44, -31.6, 11.9, { h: 1.75, seed: 51 });
+addWord('mau', 44, -34.3, 12.2, 12.67, { style: 'serif', color: INK, h: 2.3 });
+addSticker('bohlam', 50.6, -30.6, 1.8, 0.2);
+addWord('kalau', 56, -34.2, 12.85, 13.25, { style: 'script', color: RED, h: 2.55, glow: true });
+addCircle(56, -34.3, 3.3, 2.05, 13.25, 13.8);
+addWave(52.2, -37.3, 8.5, 13.3);
+
+/* 14–15,67s "Enggak ada kamu" (motif 7s diulang persis) */
+addLabel('Enggak', 56, -43.2, 13.9, { h: 1.75, seed: 61, rot: 0.04 });
+addWord('ada', 56.5, -45.7, 14.25, 14.67, { style: 'serif', color: INK, h: 2.05 });
+addSticker('penggaris', 61.5, -41.2, 1.9, 0.55);
+addUnitCircle(56, -56, 3.7);
+addLabel('kamu', 56, -56, 14.9, { bg: CREAM, color: RED, h: 2.0, style: 'script', seed: 21 });
+addUnderline(56, -57.25, 4.3, 15.25, 15.65);
+
+/* 16,33–19s kartu diagram bertumpuk crossfade */
+diagramCard('sine', '02', 55.7, -55.8, 5.9, -0.045, 16.25, 'Cinta', 16.3, 16.65);
+diagramCard('triangle', '03', 56.3, -56.2, 5.9, 0.04, 16.9, 'cinta,', 16.9, 17.2);
+diagramCard('pendulum', '04', 55.8, -55.9, 5.9, -0.03, 17.35, 'aku', 17.4, 17.7);
+diagramCard('prism', '05', 56.2, -56.1, 5.9, 0.035, 17.8, 'nilai', 17.82, 18.1);
+diagramCard('orbit', '06', 56, -56, 5.9, -0.02, 18.3, 'sepuluh', 18.3, 18.65);
+addWord('10', 60.6, -59.3, 18.95, 19.15, { style: 'script', color: RED, h: 1.25, glow: true });
+addCircle(60.6, -59.35, 0.9, 0.8, 19.0, 19.35);
+
+/* 19,33–23s kartu rumus flip A→B */
+const flip = new THREE.Group(); flip.position.set(68, -56, 0.25); flip.rotation.z = -0.02; scene.add(flip);
+const sideA = rumusCard('A', true); flip.add(sideA);
+addWord('Ka-kamu', -1.9, 1.88, 19.5, 20.05, { style: 'script', color: RED, h: 1.8, glow: true }, sideA, 0.06);
+addWord('buat', -2.85, 0.92, 20.1, 20.4, { style: 'serif', color: INK, h: 1.35 }, sideA, 0.06);
+addWord('candu', -2.45, -0.05, 20.45, 21.05, { style: 'script', color: RED, h: 1.75, glow: true }, sideA, 0.06);
+const sideB = rumusCard('B', false); sideB.rotation.y = Math.PI; flip.add(sideB);
+addWord('Kamu', 1.9, 1.88, 21.55, 21.8, { style: 'script', color: RED, h: 1.9, glow: true }, sideB, 0.06);
+addWord('yang', 2.15, 0.92, 22.05, 22.35, { style: 'serif', color: INK, h: 1.3 }, sideB, 0.06);
+addWord('kutunggu', 2.05, -0.05, 22.4, 22.85, { style: 'script', color: RED, h: 1.6, glow: true }, sideB, 0.06);
+
+/* 23,67–24,67s "Tetap rindu" */
+addSticker('jangka', 63.4, -69.6, 1.9, -0.4);
+addWord('Tetap', 68, -65.6, 23.5, 23.9, { style: 'serif', color: INK, h: 2.3, rot: -0.03 });
+addWord('rindu', 68, -68.5, 23.95, 24.35, { style: 'script', color: RED, h: 2.7, glow: true });
+addUnderline(68, -69.85, 5.0, 24.3, 24.7);
+addWave(64.2, -70.9, 8.5, 24.35);
+
+/* 25–25,67s "walau terus" */
+addLabel('walau', 79.5, -65.8, 24.9, { h: 1.65, style: 'script', seed: 71 });
+addWord('terus', 80.5, -68.7, 25.2, 25.67, { style: 'serif', color: INK, h: 2.35 });
+addWave(76.4, -64.9, 8.5, 25.3);
+addSticker('magnet', 85.2, -64.6, 1.55, 0.2);
+
+/* 26–26,67s "bertemu" dua potong kertas menyatu */
+const berMesh = addLabel('ber', 90.3, -67.2, 25.95, { bg: CREAM, color: RED, h: 1.8, seed: 81, rot: -0.02 });
+const temuMesh = addLabel('temu', 93.7, -67.2, 25.95, { bg: CREAM, color: RED, h: 1.8, seed: 91, rot: 0.02 });
+addCircle(92, -67.25, 4.2, 1.85, 26.55, 27.0);
+
+/* 27,33–30,33s "Tu-tujuh hari seminggu" + kalender */
+addWord('Tu-', 88.7, -76.3, 27.2, 27.45, { style: 'serif', color: INK, h: 1.4 });
+addWord('tujuh', 91.35, -76.3, 27.4, 27.8, { style: 'script', color: RED, h: 1.6, glow: true });
+addWord('hari', 94.3, -76.3, 27.85, 28.1, { style: 'serif', color: INK, h: 1.4 });
+addWord('seminggu', 92, -81.9, 28.2, 28.8, { style: 'script', color: RED, h: 1.65, glow: true });
+addSticker('jangka', 87.6, -82.2, 1.85, -0.35);
+addSticker('magnet', 96.6, -75.0, 1.5, 0.15);
+addWave(88.2, -84.0, 8.5, 27.7);
+
+/* coretan rumus pendukung di tepi kanvas */
+addDoodle('π', 6.8, -7.6); addDoodle('∫', 18.5, -16.8, 1.1); addDoodle('√x', 30, -5.8);
+addDoodle('θ', 44.5, -17.8, 1.1); addDoodle('∞', 50, -40.5, 1.1); addDoodle('Δx', 62.5, -62.5);
+addDoodle('Σ', 74, -73.5, 1.1); addDoodle('λ', 86.5, -62.8);
+
+/* ---------- kamera: pan/zoom/rotasi di atas kanvas ----------
+   keyframe [t, x, y, z, rotDeg]; segmen rapat = whip-pan,
+   segmen renggang = dwell/zoom pelan. Persis pola analisis. */
+const CAM = [
+  [0.00, -1.3, 0.7, 10.2, 2], [0.67, -0.5, 0.4, 12.4, 1], [1.33, 0, 0, 15.4, -1],
+  [1.67, 0, -0.9, 17.4, -2], [2.00, 0, -6.2, 15.8, 0], [2.33, 0, -10.7, 14.4, 1],
+  [3.00, 0, -11, 15.0, 0], [3.33, 6.8, -11, 15.4, -2], [3.67, 11.7, -10.1, 13.9, -2],
+  [4.33, 12, -11.2, 14.6, 1], [4.67, 12, -11.6, 15.2, 2], [5.00, 18.2, -11.4, 15.4, 0],
+  [5.33, 24, -11, 13.4, 0], [5.67, 24, -11, 15.6, 0], [6.00, 28.8, -10.6, 15.6, 0],
+  [6.67, 34.2, -11.4, 15.6, -1], [7.00, 38.5, -12.3, 13.0, 0], [7.67, 38.5, -12.3, 16.2, 2],
+  [8.00, 34.5, -20.6, 14.2, 0], [8.67, 35.4, -22.4, 15.2, 1], [9.00, 36.8, -23.2, 17.0, 0],
+  [9.33, 40.8, -23.5, 15.6, 0], [9.67, 43.2, -23.5, 15.0, 0], [11.33, 44.6, -23.9, 15.6, 0],
+  [11.67, 44, -24.2, 16.6, 1], [12.00, 44, -31.2, 14.6, 0], [12.67, 44, -33.2, 15.2, 1],
+  [13.00, 51, -34.2, 15.2, 0], [13.33, 56, -34.2, 13.6, 0], [13.67, 56, -34.2, 15.8, 0],
+  [14.00, 56, -42.2, 14.8, 0], [14.67, 56, -44.6, 15.4, 0], [15.00, 56, -52.2, 14.2, 0],
+  [15.33, 56, -56, 13.4, 0], [15.67, 56, -56, 16.2, 2], [16.00, 56, -56, 16.6, 0],
+  [16.67, 56, -56, 14.4, 0], [18.67, 56, -56, 13.8, 0], [19.00, 56.6, -56.2, 16.2, 0],
+  [19.33, 62.4, -56, 15.6, 0], [19.67, 68, -56, 14.6, -1], [20.67, 68, -56.3, 15.2, 0],
+  [21.00, 68, -56, 15.4, 0], [21.33, 68, -56, 17.2, 0], [21.67, 68, -56, 14.6, 0],
+  [22.67, 68, -56.3, 15.2, 0], [23.00, 68, -56, 15.4, 0], [23.33, 68, -60.6, 15.6, 0],
+  [23.67, 68, -66.4, 14.2, 0], [24.33, 68, -67.2, 14.8, 1], [24.67, 69, -67.6, 16.2, 2],
+  [25.00, 79.2, -67.4, 15.2, 0], [25.67, 80.4, -67.4, 15.2, 0], [26.00, 88.2, -67.3, 15.2, 0],
+  [26.33, 92, -67.2, 14.2, 0], [26.67, 92, -67.2, 15.4, 0], [27.00, 92, -70.6, 15.6, 0],
+  [27.33, 92, -77.4, 14.6, 0], [28.00, 92, -78.6, 15.2, 0], [28.67, 92, -79.1, 15.9, 0],
+  [29.67, 92, -79.1, 16.6, 0], [30.70, 92, -79.1, 16.6, 0],
 ];
-function cameraX(t) {
-  if (t <= STOPS[0][1]) return ZONE_X[0];
-  for (let i = 0; i < STOPS.length - 1; i++) {
-    const [, endA, za] = STOPS[i], [startB, , zb] = STOPS[i + 1];
-    if (t < startB) return lerp(ZONE_X[za], ZONE_X[zb], glide(seg(t, endA, startB)));
-    if (t <= STOPS[i + 1][1]) return ZONE_X[zb];
+function camAt(t) {
+  if (t <= CAM[0][0]) return CAM[0];
+  for (let i = 1; i < CAM.length; i++) {
+    if (t <= CAM[i][0]) {
+      const a = CAM[i - 1], b = CAM[i], u = smoother((t - a[0]) / (b[0] - a[0]));
+      return [t, lerp(a[1], b[1], u), lerp(a[2], b[2], u), lerp(a[3], b[3], u), lerp(a[4], b[4], u)];
+    }
   }
-  return ZONE_X[7];
-}
-function travelAmount(t) { // 0 saat dwell, 1 di tengah travel
-  for (let i = 0; i < STOPS.length - 1; i++) {
-    const a = STOPS[i][1], b = STOPS[i + 1][0];
-    if (t > a && t < b) return Math.sin(seg(t, a, b) * Math.PI);
-  }
-  return 0;
+  return CAM[CAM.length - 1];
 }
 
-/* ---------- renderAt(t): murni deterministik ---------- */
 function renderAt(t) {
-  t = Math.min(DURATION, Math.max(0, t));
-  // zona geometri: visible + fade + draw-on garis
-  for (const { group, reveal } of zones) {
-    group.visible = t >= reveal;
-    if (!group.visible) continue;
-    const fade = easeOutExpo(seg(t, reveal, reveal + 0.7));
-    const draw = easeOutExpo(seg(t, reveal, reveal + 1.35));
-    group.traverse(o => {
-      if (o.material && o.material.userData.base !== undefined && !o.userData.keepOpacity)
-        o.material.opacity = o.material.userData.base * fade;
-      if (o.userData.drawables)
-        for (const d of o.userData.drawables)
-          d.geo.setDrawRange(0, Math.floor(d.count * draw / 3) * 3);
-    });
+  t = Math.min(Math.max(t, 0), DURATION);
+  const [, cx, cy, cz, rot] = camAt(t);
+  camera.position.set(cx, cy, Math.max(cz - 2.0, 9.2));
+  camera.rotation.set(0, 0, rot * Math.PI / 180);
+
+  for (const w of words) {           // write-on per huruf: mask menyapu kiri→kanan
+    const p = seg(t, w.t0, w.t1);
+    const frac = Math.max(w.padFrac + (1 - w.padFrac) * p, 0.001);
+    w.mesh.visible = p > 0;
+    w.mesh.scale.x = frac;
+    w.tex.repeat.x = frac;
   }
-  for (const fn of updaters) fn(t);
-  // kata lirik
-  for (const wd of words) {
-    const u = seg(t, wd.cue, wd.cue + 0.42);
-    wd.mesh.visible = t >= wd.cue;
-    if (wd.mesh.visible) {
-      const s = Math.max(0.001, backOut(u, wd.hero ? 1.9 : 1.45));
-      wd.mesh.scale.setScalar(s * (wd.fit || 1));
-      wd.mesh.material.opacity = easeOutExpo(u);
-      wd.mesh.position.y = wd.y + (1 - easeOutExpo(u)) * 0.34 + Math.sin(t * 1.7 + wd.x) * 0.018;
-      wd.mesh.rotation.z = (1 - u) * (wd.hero ? -0.07 : 0.045);
-    }
-    if (wd.underline) {
-      const uu = seg(t, wd.cue + 0.16, wd.cue + 0.72);
-      wd.underline.visible = t >= wd.cue + 0.16;
-      if (wd.underline.visible)
-        for (const d of wd.underline.userData.drawables)
-          d.geo.setDrawRange(0, Math.floor(d.count * easeOutExpo(uu) / 3) * 3);
+  for (const l of labels) {          // label pop easeOutBack + rotasi settle
+    const p = seg(t, l.t0, l.t0 + 0.34);
+    l.mesh.visible = p > 0;
+    const s = Math.max(backOut(p), 0.001);
+    l.mesh.scale.set(s, s, 1);
+    l.mesh.rotation.z = l.rot + (1 - p) * 0.09;
+  }
+  for (const r of ribbons) {         // underline/lingkaran draw-on
+    const p = seg(t, r.t0, r.t1);
+    r.mesh.visible = p > 0;
+    r.mesh.geometry.setDrawRange(0, Math.floor(p * r.idxCount / 3) * 3);
+  }
+  for (const w of waves) {           // kurva sinus glow, fase bergerak dari t
+    const p = seg(t, w.cue, w.cue + 0.9);
+    for (const [part, width] of [[w.core, 0.09], [w.glow, 0.3]]) {
+      part.mesh.visible = p > 0;
+      const pos = part.mesh.geometry.attributes.position.array;
+      for (let i = 0; i <= w.N; i++) {
+        const u = i / w.N, x = w.x0 + u * w.len;
+        const y = w.y + Math.sin(u * Math.PI * 3.2 - t * 3.4) * w.amp * Math.sin(u * Math.PI);
+        pos.set([x, y + width / 2, 0.18, x, y - width / 2, 0.18], i * 6);
+      }
+      part.mesh.geometry.attributes.position.needsUpdate = true;
+      part.mesh.geometry.setDrawRange(0, Math.floor(p * part.idxCount / 3) * 3);
     }
   }
-  particleMat.opacity = 0.5 + Math.sin(t * 2.1) * 0.18;
-  // kamera
-  const cx = cameraX(t), travel = travelAmount(t);
-  const heroPunch = Math.max(0, ...heroCues.map(c => pulse(t, c)));
-  const pullEnd = easeOutExpo(seg(t, 29.3, 30.7)) * 1.6; // pull-back penutup, loop-ish
-  camera.position.set(
-    cx + Math.sin(t * 0.42) * 0.25,
-    0.62 + Math.sin(t * 0.55) * 0.22 + travel * 0.45,
-    11.0 + travel * 2.6 - heroPunch * 0.5 + pullEnd);
-  camera.lookAt(cx + Math.sin(t * 0.42 + 0.6) * 0.15, 0.55 + Math.sin(t * 0.5) * 0.10, 0);
-  camera.rotation.z += Math.sin(t * 0.36) * 0.012 + travel * 0.015;
-  camera.fov = 44 - heroPunch * 2.0 + travel * 1.6;
-  camera.updateProjectionMatrix();
-  // fade in/out halus (bukan cut)
-  fadeEl.style.opacity = String(Math.max(1 - easeOutExpo(seg(t, 0, 0.45)),
-                                         easeOutExpo(seg(t, 30.15, 30.7))));
+  for (const c of cards) {           // kartu diagram crossfade + jatuh menimpa
+    const p = seg(t, c.t0, c.t0 + 0.38);
+    c.grp.visible = p > 0;
+    const e = smoother(p);
+    for (const m of c.mats) m.opacity = e;
+    c.grp.position.y = c.y + (1 - e) * 0.55;
+    const s = 1.07 - 0.07 * e; c.grp.scale.set(s, s, 1);
+    c.grp.rotation.z = c.rot + (1 - e) * 0.06;
+  }
+  flip.rotation.y = Math.PI * smoother(seg(t, 21.15, 21.67));   // flip kartu A→B
+  for (const d of unitDiscs) d.rotation.z = t * 0.018;          // cakram berputar sangat pelan
+  const bp = smoother(seg(t, 25.95, 26.35));                    // "ber"+"temu" menyatu
+  berMesh.position.x = 90.3 - (1 - bp) * 1.5;
+  temuMesh.position.x = 93.7 + (1 - bp) * 1.5;
+  drawCalendar(CAL_CUES.filter(c => t >= c).length);            // angka dilingkari satu-satu
+  const calP = seg(t, 27.9, 28.25);
+  calendar.visible = calP > 0;
+  calendar.position.y = -79.2 - (1 - smoother(calP)) * 1.3;
+  calendar.material.opacity = calP;
+  fadeEl.style.opacity = String(seg(t, 30.0, 30.33));           // fade to black
   renderer.render(scene, camera);
 }
-
-let previewStopped = false;
-window.__dolly = {
-  duration: DURATION, fps: 12,
-  seek(t) { previewStopped = true; renderAt(t); },
-  getCameraEnd() { return { position: [ZONE_X[7], 0.55, 13], target: [ZONE_X[7], 0.35, 0] }; },
-};
-window.seek = window.__dolly.seek;
-window.addEventListener('hf-seek', e => { previewStopped = true; renderAt(e.detail?.t ?? 0); });
+window.__dolly = { seek: renderAt, duration: DURATION };
 renderAt(0);
 window.__ready = true;
-// preview browser biasa (dimatikan begitu seek dipanggil renderer)
-const t0 = performance.now();
-(function loop() {
-  if (previewStopped) return;
-  renderAt(((performance.now() - t0) / 1000) % DURATION);
-  requestAnimationFrame(loop);
-})();
 </script>
 </body>
 </html>

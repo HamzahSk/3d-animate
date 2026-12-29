@@ -1,15 +1,20 @@
 # MoviRo Promo 30 detik — versi HP/Android
 
 Video promosi aplikasi MoviRo (HP/Android saja) gaya kinetic
-typography 3D: satu dunia Three.js kontinu, kamera liar tapi
-smooth tanpa cut — kucing hitam maskot grooming di meja, HP
-tergeletak + notifikasi, top-down dive menembus layar, Beranda
-Midnight Cinema yang scrolling (dolly maju-mundur + side sweep),
-punch-in tombol pencarian, pilih film ke detail Glass Sheet,
-player lalu mini player popup, orbit/barrel-roll kartu fitur
-(lanjut menonton, favorit, unduhan offline, ekstensi pilihanmu,
-tema gelap & terang), logo + badge Android, keluar balik ke
-meja dan paw kucing mengetuk HP (loop).
+typography 3D dengan struktur LAYER BERLAPIS di sumbu Z
+(diorama kertas bertumpuk, bukan scene dijejer menyamping):
+kucing hitam maskot grooming di meja, HP tergeletak +
+notifikasi, kamera zoom dari atas lalu masuk menembus layar
+HP ke Beranda Midnight Cinema yang scrolling (sudah berada di
+balik HP), panel Beranda BERBALIK seperti pintu mengungkap
+pencarian, poster terpilih TERBELAH dan kamera masuk
+menembusnya ke detail Glass Sheet, sheet TERANGKAT mengungkap
+player, mini player popup mengungkap tumpukan kartu fitur
+(lanjut menonton, favorit, unduhan offline, ekstensi
+pilihanmu, tema gelap & terang) yang DIBALIK satu-satu,
+logo + badge Android di layer paling belakang, lalu kamera
+mundur lewat sisi tumpukan kembali ke meja dan paw kucing
+mengetuk HP (loop). Satu dunia Three.js kontinu, nol cut.
 
 - Render: workflow **MoviRo Promo 30s Three.js Render**, input fps
   `12` (test) atau `30` (final smooth). Output CI berupa video

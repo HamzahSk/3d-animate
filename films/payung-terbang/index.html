@@ -279,7 +279,7 @@ function drawCat(t,cp,walkPh){
  bg.addColorStop(0,'#ffb35c');bg.addColorStop(.6,OR);bg.addColorStop(1,ORd);
  g.beginPath();g.ellipse(0,-52,sit?58:82,sit?62:46,sit?.25:0,0,7);
  g.fillStyle=bg;g.fill();g.lineWidth=10;g.strokeStyle=INK;g.stroke();
- g.save();g.beginPath();g.ellipse(0,-52,sit?58:82,sit?62:46,sit?.25:0,7);g.clip();
+ g.save();g.beginPath();g.ellipse(0,-52,sit?58:82,sit?62:46,sit?.25:0,0,7);g.clip();
  g.fillStyle=CRM;g.beginPath();g.ellipse(18,-24,58,30,-.2,0,7);g.fill(); // perut krem
  g.strokeStyle='rgba(160,84,20,.75)';g.lineWidth=9; // belang tabby
  [-48,-18,14,44].forEach(sx=>{g.beginPath();g.moveTo(sx,-96);g.quadraticCurveTo(sx+8,-64,sx+2,-38);g.stroke()});

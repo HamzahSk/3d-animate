@@ -56,14 +56,14 @@ stage.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x071426);
 scene.fog = new THREE.Fog(0x071426, 26, 60);
-const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 160);
+const camera = new THREE.PerspectiveCamera(44, 1, 0.05, 160);
 scene.add(new THREE.HemisphereLight(0xdfeaff, 0x14213c, 1.15));
 const key = new THREE.DirectionalLight(0xfff3da, 1.6);
 key.position.set(6, 10, 12); scene.add(key);
 
 const CYAN = '#22d3ee', MAG = '#f472b6', AMBER = '#fbbf24', MINT = '#34d399',
       VIOLET = '#a78bfa', CHALK = '#eaf6ff', RED = '#fb7185';
-const ZONE_X = [0, 16, 32, 48, 64, 80, 96, 112];
+const ZONE_X = [0, 11, 22, 33, 44, 55, 66, 77]; // rapat: saat travel dua zona tetap terlihat, tidak ada frame kosong
 
 /* ---------- tekstur canvas ---------- */
 function canvasTex(w, h, draw) {
@@ -88,10 +88,10 @@ const boardTex = canvasTex(512, 512, (g, w, h) => {
   for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(220,240,255,${0.03 + hash(i) * 0.05})`;
     g.fillRect(hash(i + 500) * w, hash(i + 900) * h, 2, 2); }
 });
-boardTex.wrapS = boardTex.wrapT = THREE.RepeatWrapping; boardTex.repeat.set(16, 2);
-const board = new THREE.Mesh(new THREE.PlaneGeometry(150, 15),
+boardTex.wrapS = boardTex.wrapT = THREE.RepeatWrapping; boardTex.repeat.set(12, 2);
+const board = new THREE.Mesh(new THREE.PlaneGeometry(112, 15),
   new THREE.MeshBasicMaterial({ map: boardTex }));
-board.position.set(56, 0.4, -3.2); scene.add(board);
+board.position.set(38.5, 0.4, -3.2); scene.add(board);
 
 const glowTex = canvasTex(256, 256, (g, w, h) => {
   const grad = g.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
@@ -132,7 +132,7 @@ function straight(a, b, color, r = 0.028, op = 0.9) {
 function dot(x, y, z, color, r = 0.11) {
   const g = new THREE.Group();
   const core = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat(0xffffff, 1));
-  const halo = glowSprite(color, r * 7.5, 0.75);
+  const halo = glowSprite(color, r * 5.0, 0.5);
   const shell = new THREE.Mesh(new THREE.SphereGeometry(r * 1.5, 20, 16), mat(color, 0.85, true));
   g.add(halo, shell, core); g.position.set(x, y, z); return g;
 }
@@ -215,32 +215,34 @@ function addPhrase(zone, rows) {
       const mesh = makeText(wd.w, wd);
       return { ...wd, mesh };
     });
-    const total = meshes.reduce((s, m) => s + m.mesh.userData.baseW, 0) + 0.22 * (meshes.length - 1);
+    const rawTotal = meshes.reduce((s, m) => s + m.mesh.userData.baseW, 0) + 0.22 * (meshes.length - 1);
+    const fit = Math.min(1, 8.0 / rawTotal); // baris lirik tidak boleh kepotong tepi frame
+    const total = rawTotal * fit;
     let x = ZONE_X[zone] - total / 2;
     for (const m of meshes) {
-      const cx = x + m.mesh.userData.baseW / 2;
+      const cx = x + m.mesh.userData.baseW * fit / 2;
       m.mesh.position.set(cx, row.y, 0.55);
       m.mesh.visible = false;
       scene.add(m.mesh);
       let underline = null;
       if (m.hero) {
         heroCues.push(m.cue);
-        const uw = m.mesh.userData.baseW * 0.94;
+        const uw = m.mesh.userData.baseW * fit * 0.94;
         const pts = [];
         for (let i = 0; i <= 24; i++) {
           const u = i / 24;
-          pts.push([cx - uw/2 + uw * u, row.y - m.mesh.userData.baseH * 0.52 + Math.sin(u * Math.PI) * 0.07, 0.5]);
+          pts.push([cx - uw/2 + uw * u, row.y - m.mesh.userData.baseH * fit * 0.52 + Math.sin(u * Math.PI) * 0.07, 0.5]);
         }
         underline = glowTube(pts, m.color || MAG, 0.03, 0.4);
         underline.visible = false; scene.add(underline);
       }
-      words.push({ mesh: m.mesh, cue: m.cue, x: cx, y: row.y, hero: !!m.hero, underline });
-      x += m.mesh.userData.baseW + 0.22;
+      words.push({ mesh: m.mesh, cue: m.cue, x: cx, y: row.y, hero: !!m.hero, underline, fit });
+      x += (m.mesh.userData.baseW + 0.22) * fit;
     }
   }
 }
 const W = (w, cue, extra = {}) => ({ w, cue, ...extra });
-const H = (w, cue, color = MAG) => ({ w, cue, style: 'script', color, size: 1.28, hero: true });
+const H = (w, cue, color = MAG) => ({ w, cue, style: 'script', color, size: 1.18, hero: true });
 
 addPhrase(0, [
   { y: -0.95, words: [W('Aku', 0.25), H('malu-malu', 0.85, CYAN)] },
@@ -319,7 +321,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 2 — waves sinus & kosinus beranimasi */
 {
-  const g = newZone(1, 3.55);
+  const g = newZone(1, 3.3);
   axes(g, 0, 0.55, 3.4, 2.9);
   const sinGlow = waveRibbon(CYAN, 0.30, 0.22, true); sinGlow.position.set(0, 2.05, -0.05);
   const sinCore = waveRibbon('#a5f3fc', 0.075, 0.98, false); sinCore.position.set(0, 2.05, 0);
@@ -350,7 +352,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 3 — lingkaran satuan trigonometri + segitiga */
 {
-  const g = newZone(2, 7.55);
+  const g = newZone(2, 7.3);
   const C = [-0.85, 1.72], R = 1.42;
   axes(g, C[0], C[1], 2.0, 1.9);
   const circ = [];
@@ -384,7 +386,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 4 — vektor gaya F = m·a */
 {
-  const g = newZone(3, 11.55);
+  const g = newZone(3, 11.3);
   axes(g, -2.2, 0.55, 1.2, 3.0);
   const O = [-2.2, 0.75, 0.1];
   g.add(arrow(O, [1.55, 3.05, 0.15], MAG, 0.062));
@@ -405,7 +407,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 5 — pendulum + pegas Hooke + angka 10 */
 {
-  const g = newZone(4, 15.15);
+  const g = newZone(4, 14.9);
   const pivot = [-1.55, 3.35, 0];
   g.add(straight([-2.9, 3.35, -0.1], [-0.2, 3.35, -0.1], '#8fb8e8', 0.03, 0.8));
   const pend = new THREE.Group(); pend.position.set(...pivot);
@@ -443,14 +445,14 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 6 — orbit atom */
 {
-  const g = newZone(5, 18.15);
+  const g = newZone(5, 17.9);
   const C = [0, 1.78, 0];
-  g.add(glowSprite(AMBER, 3.4, 0.5)).children;
+  g.add(glowSprite(AMBER, 2.0, 0.28)).children;
   g.children[g.children.length - 1].position.set(...C);
   const nucleus = new THREE.Group(); nucleus.position.set(...C);
   [[0,0,0,AMBER],[-0.34,0.2,0.1,RED],[0.36,0.18,-0.05,CYAN],[-0.15,-0.34,0.12,CYAN],
    [0.3,-0.3,0.05,AMBER],[0.02,0.42,-0.1,RED]].forEach(([x,y,z,c]) =>
-    nucleus.add(dot(x, y, z, c, 0.30)));
+    nucleus.add(dot(x, y, z, c, 0.24)));
   g.add(nucleus);
   const orbits = [], electrons = [];
   [CYAN, MAG, MINT].forEach((color, i) => {
@@ -477,7 +479,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 }
 /* 7 — prisma + spektrum cahaya */
 {
-  const g = newZone(6, 22.55);
+  const g = newZone(6, 22.3);
   const tri = [[-1.15, 0.75, 0], [0.55, 0.75, 0], [-0.3, 2.95, 0], [-1.15, 0.75, 0]];
   const prismShape = new THREE.Shape();
   prismShape.moveTo(-1.15, 0.75); prismShape.lineTo(0.55, 0.75); prismShape.lineTo(-0.3, 2.95); prismShape.closePath();
@@ -501,7 +503,7 @@ function axes(parent, ox, oy, w = 2.9, h = 2.5) {
 /* 8 — proyektil + medan magnet + kolase rumus + angka 1–7 */
 const numberMeshes = [];
 {
-  const g = newZone(7, 26.15);
+  const g = newZone(7, 25.9);
   axes(g, -2.6, 0.35, 0.7, 2.6);
   const arc = [];
   for (let i = 0; i <= 48; i++) { const u = i / 48;
@@ -525,14 +527,14 @@ const numberMeshes = [];
     ['E = mc²', -1.15, -0.05, CHALK, 0.62]];
   const formulaMeshes = formulas.map(([txt, x, y, c, s], i) => {
     const m = label(g, txt, x, y, c, s, i === 4 ? 'mono' : 'serif');
-    m.visible = false; return { m, cue: 28.55 + i * 0.16 };
+    m.visible = false; return { m, cue: 28.45 + i * 0.13 };
   });
   // strip angka 1–7
   for (let i = 0; i < 7; i++) {
     const m = makeText(String(i + 1), { style: 'sans', size: 0.62,
       color: [CYAN, MAG, AMBER, MINT, VIOLET, RED, CYAN][i] });
-    m.position.set(-2.4 + i * 0.8, -3.05, 0.55); m.visible = false;
-    g.add(m); numberMeshes.push({ m, cue: 28.75 + i * 0.13 });
+    m.position.set(-2.4 + i * 0.8, -2.95, 0.55); m.visible = false;
+    g.add(m); numberMeshes.push({ m, cue: 28.55 + i * 0.11 });
   }
   updaters.push(t => {
     const u = ((t - 26.15) % 3.6) / 3.6;
@@ -555,7 +557,7 @@ let particleMat;
 {
   const N = 520, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) {
-    pos[i*3] = -7 + hash(i) * 128; pos[i*3+1] = -4.2 + hash(i + 700) * 9.4;
+    pos[i*3] = -7 + hash(i) * 92; pos[i*3+1] = -4.2 + hash(i + 700) * 9.4;
     pos[i*3+2] = -2.6 + hash(i + 1400) * 3.4;
   }
   const geo = new THREE.BufferGeometry();
@@ -616,7 +618,7 @@ function renderAt(t) {
     wd.mesh.visible = t >= wd.cue;
     if (wd.mesh.visible) {
       const s = Math.max(0.001, backOut(u, wd.hero ? 1.9 : 1.45));
-      wd.mesh.scale.setScalar(s);
+      wd.mesh.scale.setScalar(s * (wd.fit || 1));
       wd.mesh.material.opacity = easeOutExpo(u);
       wd.mesh.position.y = wd.y + (1 - easeOutExpo(u)) * 0.34 + Math.sin(t * 1.7 + wd.x) * 0.018;
       wd.mesh.rotation.z = (1 - u) * (wd.hero ? -0.07 : 0.045);
@@ -635,12 +637,12 @@ function renderAt(t) {
   const heroPunch = Math.max(0, ...heroCues.map(c => pulse(t, c)));
   const pullEnd = easeOutExpo(seg(t, 29.3, 30.7)) * 1.6; // pull-back penutup, loop-ish
   camera.position.set(
-    cx + Math.sin(t * 0.42) * 0.38,
-    0.55 + Math.sin(t * 0.55) * 0.30 + travel * 0.55,
-    11.4 + travel * 2.1 - heroPunch * 0.55 + pullEnd);
-  camera.lookAt(cx + Math.sin(t * 0.42 + 0.6) * 0.22, 0.35 + Math.sin(t * 0.5) * 0.14, 0);
-  camera.rotation.z += Math.sin(t * 0.36) * 0.016 + travel * 0.02;
-  camera.fov = 42 - heroPunch * 2.2 + travel * 1.6;
+    cx + Math.sin(t * 0.42) * 0.25,
+    0.62 + Math.sin(t * 0.55) * 0.22 + travel * 0.45,
+    11.0 + travel * 2.6 - heroPunch * 0.5 + pullEnd);
+  camera.lookAt(cx + Math.sin(t * 0.42 + 0.6) * 0.15, 0.55 + Math.sin(t * 0.5) * 0.10, 0);
+  camera.rotation.z += Math.sin(t * 0.36) * 0.012 + travel * 0.015;
+  camera.fov = 44 - heroPunch * 2.0 + travel * 1.6;
   camera.updateProjectionMatrix();
   // fade in/out halus (bukan cut)
   fadeEl.style.opacity = String(Math.max(1 - easeOutExpo(seg(t, 0, 0.45)),

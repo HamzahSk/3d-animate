@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>MoviRo Promo HP 30s v10 — Malam Lampu Tidur, Tekstur, Glow, Zoom</title>
+<title>MoviRo Promo HP 30s v11 — Fullscreen Landscape, Kucing Realistis, Fog+Glow</title>
 <style>
   html,body{margin:0;padding:0;background:#05070f;overflow:hidden}
   #stage{position:relative;width:1080px;height:1920px}
@@ -49,9 +49,9 @@ function cubicBezier(x1, y1, x2, y2) {
     return 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u;
   };
 }
-const easeMain = cubicBezier(0.85, 0, 0.15, 1);   // transisi/kamera
+const easeMain = cubicBezier(0.62, 0, 0.22, 1);   // v11 transisi lebih panjang/lembut
 const easeIn = cubicBezier(0.16, 1, 0.3, 1);      // masuk elemen
-const easeOutBack = x => { const c = 0.85; x = clamp01(x); const u = x - 1;
+const easeOutBack = x => { const c = 0.45; x = clamp01(x); const u = x - 1;
   return 1 + (c + 1) * u * u * u + c * u * u; }; // overshoot ~3%
 
 const stage = document.getElementById('stage');
@@ -71,7 +71,7 @@ const compCtx = comp.getContext('2d');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x05070f);
-scene.fog = new THREE.Fog(0x05070f, 18, 42);
+scene.fog = new THREE.Fog(0x0d1830, 15, 40);  // v11 fog tipis kebiruan
 const camera = new THREE.PerspectiveCamera(48, 1080 / 1920, 0.05, 120);
 scene.add(new THREE.HemisphereLight(0x2a3a5f, 0x0a0c14, 0.55));
 /* Cahaya hangat lampu tidur dari luar frame kiri-atas: lampunya
@@ -516,6 +516,70 @@ const playerTex = canvasTex(900, 1600, (g, w, h) => {
   g.fillStyle = SUB; g.font = '600 32px system-ui, sans-serif';
   g.fillText('Episode 9 · 54% ditonton', 52, 1436);
 });
+
+/* v11: fullscreen player LANDSCAPE 1600x900, kontrol asli landscape */
+const playerLandTex = canvasTex(1600, 900, (g, w, h) => {
+  g.fillStyle = '#04070a'; g.fillRect(0, 0, w, h);
+  drawPoster(g, 0, 0, w, h, 6);
+  const pg = g.createLinearGradient(0, 0, 0, h);
+  pg.addColorStop(0, 'rgba(0,0,0,.5)'); pg.addColorStop(.4, 'rgba(0,0,0,0)');
+  pg.addColorStop(1, 'rgba(0,0,0,.62)');
+  g.fillStyle = pg; g.fillRect(0, 0, w, h);
+  const cbtn = (cx, cy, r = 44) => {
+    g.fillStyle = 'rgba(24,34,42,.88)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  };
+  cbtn(84, 84);
+  g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(100, 62); g.lineTo(70, 84); g.lineTo(100, 106); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '800 46px system-ui, sans-serif';
+  g.fillText('Petualangan Bintang', 156, 100);
+  g.font = '600 34px system-ui, sans-serif'; g.fillStyle = '#cfe0d8';
+  g.fillText('Episode 9', 156, 148);
+  // ikon kanan atas: sumber, unduh, kunci rotasi, mini player
+  [1180, 1304, 1428, 1524].forEach(cx => cbtn(cx, 84, 42));
+  g.strokeStyle = '#cfe8ff'; g.lineWidth = 7;
+  g.beginPath(); g.arc(1180, 84, 21, Math.PI * .3, Math.PI * 1.8); g.stroke();
+  g.beginPath(); g.moveTo(1200, 66); g.lineTo(1204, 88); g.lineTo(1182, 84); g.closePath();
+  g.fillStyle = '#cfe8ff'; g.fill();
+  g.fillRect(1298, 62, 12, 32);
+  g.beginPath(); g.moveTo(1284, 88); g.lineTo(1324, 88); g.lineTo(1304, 112); g.closePath(); g.fill();
+  g.save(); g.translate(1428, 84); g.rotate(.7); g.strokeRect(-18, -27, 36, 54); g.restore();
+  g.strokeRect(1496, 66, 56, 40); g.fillRect(1524, 82, 28, 24);
+  // kunci kiri + daftar episode kanan
+  cbtn(84, 450, 46); cbtn(1516, 450, 46);
+  g.fillStyle = '#fff'; rr(g, 68, 450, 32, 28, 6); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 7;
+  g.beginPath(); g.arc(84, 450, 13, Math.PI, 0); g.stroke();
+  g.lineWidth = 6;
+  [432, 450, 468].forEach(y => { g.beginPath(); g.moveTo(1494, y); g.lineTo(1528, y); g.stroke(); });
+  g.fillStyle = '#fff'; g.beginPath();
+  g.moveTo(1532, 440); g.lineTo(1532, 460); g.lineTo(1550, 450); g.closePath(); g.fill();
+  // indikator memutar (pause) tengah, halus
+  g.fillStyle = 'rgba(14,124,102,.92)'; g.beginPath(); g.arc(800, 450, 66, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.fillRect(772, 414, 18, 72); g.fillRect(810, 414, 18, 72);
+  // seek + waktu
+  g.fillStyle = 'rgba(255,255,255,.3)'; rr(g, 64, 716, 1472, 11, 5); g.fill();
+  g.fillStyle = TEAL; rr(g, 64, 716, 620, 11, 5); g.fill();
+  g.beginPath(); g.arc(684, 721, 16, 0, 7); g.fill();
+  g.fillStyle = '#e6edf2'; g.font = '600 36px system-ui, sans-serif';
+  g.fillText('12:34', 64, 782);
+  g.textAlign = 'right'; g.fillText('24:00', 1536, 782); g.textAlign = 'left';
+  // Ep. Sebelumnya / Selanjutnya
+  [[64, '⏮  Ep. Sebelumnya'], [1136, 'Ep. Selanjutnya  ⏭']].forEach(([x, label]) => {
+    g.fillStyle = 'rgba(24,34,42,.94)'; rr(g, x, 806, 400, 72, 36); g.fill();
+    g.fillStyle = '#fff'; g.font = '700 34px system-ui, sans-serif';
+    g.fillText(label, x + 34, 853);
+  });
+  // kontrol bawah tengah: Sesuaikan, kecepatan, subtitle, HQ, resize, fullscreen
+  const ctrls = [['▦', 'Sesuaikan'], ['◔', '1,15×'], ['▭', 'Subtitle'], ['HQ', ''], ['⇄', ''], ['⛶', '']];
+  ctrls.forEach(([icon, label], i) => {
+    const cx = 560 + i * 118;
+    g.fillStyle = '#e6edf2'; g.font = '700 38px system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillText(icon, cx, 848);
+    if (label) { g.fillStyle = '#aebfd0'; g.font = '600 22px system-ui, sans-serif'; g.fillText(label, cx, 880); }
+  });
+  g.textAlign = 'left';
+});
 const lockTex = canvasTex(540, 1080, (g, w, h) => {
   const grad = g.createLinearGradient(0, 0, 0, h);
   grad.addColorStop(0, '#16264a'); grad.addColorStop(1, '#0a1122');
@@ -606,7 +670,7 @@ function softGlow(w, h, color, opacity) {
 const specials = [], fades = [], pops = [];
 function plane(w, h, tex, opts = {}) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, ...opts }));
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, ...opts }));
 }
 function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
   const lines = text.split('\n');
@@ -642,9 +706,9 @@ function panelMesh(tex) {
      menjauhi cahaya hangat kiri-atas; glow layar halus di sekeliling */
   const shadow = contactShadow(PW + 1.7, PH + 1.7, .85);
   shadow.position.set(.38, -.42, -.34);
-  const glow = softGlow(PW + 3.4, PH + 3.4, 0xffc98f, .16);
+  const glow = softGlow(PW + 3.8, PH + 3.8, 0xffc98f, .24);
   glow.position.set(-.3, .3, -.5);
-  const face = plane(PW, PH, tex, { color: 0xdcdcdc }); face.position.z = .1;
+  const face = plane(PW, PH, tex, { color: 0xb9bdc6 });  // v11 panel diredupkan menyatu malam face.position.z = .1;
   grp.add(glow, shadow, frame, face);
   grp.position.set(PCX, PCY, 0);
   return grp;
@@ -664,74 +728,117 @@ function buildCat() {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
   };
-  const body = add(new THREE.SphereGeometry(.95, 36, 28), fur, 0, .78, 0);
-  body.scale.set(1, 1.08, .92);
-  const chest = add(new THREE.SphereGeometry(.62, 32, 24), furLight, 0, .72, .48);
-  chest.scale.set(.92, 1.15, .7);
+  const body = add(new THREE.SphereGeometry(.92, 40, 30), fur, 0, .8, -.05);
+  body.scale.set(.94, 1.12, .98);   // proporsi badan kucing duduk asli
+  const chest = add(new THREE.SphereGeometry(.56, 36, 26), furLight, 0, .78, .42);
+  chest.scale.set(.86, 1.22, .68);
+  const neck = add(new THREE.SphereGeometry(.44, 32, 24), fur, 0, 1.52, .12);
+  neck.scale.set(.9, 1.05, .9);
+  /* shell bulu halus berlapis: lapisan luar transparan bertekstur
+     fiber memberi kesan bulu lembut + rim hangat di siluet */
+  const shellMat = new THREE.MeshStandardMaterial({ map: furTex, color: 0xe8c9a8,
+    transparent: true, opacity: .16, roughness: 1, depthWrite: false });
+  const bodyShell = add(new THREE.SphereGeometry(.97, 36, 28), shellMat, 0, .8, -.05);
+  bodyShell.scale.set(.97, 1.15, 1.01); bodyShell.castShadow = false;
   [-1, 1].forEach(s => {
     const haunch = add(new THREE.SphereGeometry(.52, 28, 22), fur, s * .72, .42, .18);
     haunch.scale.set(.75, .9, 1.15);
     const foot = add(new THREE.SphereGeometry(.3, 24, 18), fur, s * .62, .14, .78);
     foot.scale.set(1, .55, 1.5);
   });
-  for (let i = 0; i < 3; i++) {
-    const stripe = add(new THREE.TorusGeometry(.93 - i * .05, .045, 10, 40), furLight, 0, .55 + i * .34, 0);
-    stripe.rotation.x = Math.PI / 2; stripe.scale.set(1, .92, 1);
-  }
-  add(new THREE.CylinderGeometry(.17, .2, .95, 18), fur, -.34, .48, .72);
-  add(new THREE.SphereGeometry(.24, 22, 18), fur, -.34, .1, .86).scale.set(1, .6, 1.35);
+  /* garis tabby samar cukup dari tekstur bulu, tanpa ring boneka */
+  const legL = add(new THREE.CylinderGeometry(.13, .17, 1.0, 20), fur, -.32, .5, .66);
+  legL.rotation.x = .08;
+  add(new THREE.SphereGeometry(.21, 24, 18), fur, -.32, .09, .84).scale.set(.95, .52, 1.45);
+  [-.09, 0, .09].forEach(dx => {  // jari paw
+    const toe = add(new THREE.SphereGeometry(.062, 14, 10), furLight, -.32 + dx, .07, 1.1);
+    toe.scale.set(1, .7, 1.3);
+  });
   const pawArm = new THREE.Group(); pawArm.position.set(.36, .95, .68); cat.add(pawArm);
-  add(new THREE.CylinderGeometry(.16, .19, .9, 18), fur, 0, -.42, .05, pawArm);
-  add(new THREE.SphereGeometry(.25, 22, 18), furLight, 0, -.88, .12, pawArm).scale.set(1, .65, 1.3);
+  add(new THREE.CylinderGeometry(.125, .165, .95, 20), fur, 0, -.44, .05, pawArm);
+  add(new THREE.SphereGeometry(.21, 24, 18), furLight, 0, -.92, .14, pawArm).scale.set(.95, .55, 1.45);
+  [-.09, 0, .09].forEach(dx => {
+    const toe = add(new THREE.SphereGeometry(.06, 14, 10), furLight, dx, -.95, .38, pawArm);
+    toe.scale.set(1, .7, 1.3);
+  });
+  const eyes = [];
   const headPivot = new THREE.Group(); headPivot.position.set(0, 1.78, .18); cat.add(headPivot);
-  const head = add(new THREE.SphereGeometry(.78, 40, 32), fur, 0, .42, 0, headPivot);
-  head.scale.set(1.06, .94, .95);
+  const head = add(new THREE.SphereGeometry(.7, 44, 34), fur, 0, .44, 0, headPivot);
+  head.scale.set(.98, .88, .94);   // kepala kucing asli, bukan bola boneka
+  const headShell = add(new THREE.SphereGeometry(.735, 36, 28), shellMat, 0, .44, 0, headPivot);
+  headShell.scale.set(1.0, .9, .96); headShell.castShadow = false;
+  [-1, 1].forEach(s => {  // pipi berbulu
+    const cheek = add(new THREE.SphereGeometry(.3, 28, 22), fur, s * .42, .22, .34, headPivot);
+    cheek.scale.set(1, .85, .9);
+  });
   [-1, 1].forEach(s => {
-    const ear = add(new THREE.ConeGeometry(.3, .62, 20), fur, s * .5, 1.12, -.05, headPivot);
-    ear.rotation.z = -s * .22;
-    const inner = add(new THREE.ConeGeometry(.17, .4, 16), pink, s * .48, 1.08, .1, headPivot);
-    inner.rotation.z = -s * .22;
-    const eye = add(new THREE.SphereGeometry(.13, 22, 18),
-      new THREE.MeshStandardMaterial({ color: s < 0 ? 0xf59e0b : 0x2dd4bf, roughness: .25,
-        emissive: s < 0 ? 0x7c4a03 : 0x065f56 }), s * .32, .5, .68, headPivot);
-    eye.scale.set(1, 1.25, .55);
-    const pupil = add(new THREE.SphereGeometry(.05, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0x0a0a0a }), s * .32, .5, .78, headPivot);
-    pupil.scale.set(.55, 1.5, .4);
-    for (let i = 0; i < 3; i++) {
-      const pts = [new THREE.Vector3(s * .28, .18 - i * .07, .72),
-                   new THREE.Vector3(s * 1.05, .26 - i * .13, .55)];
+    const ear = add(new THREE.ConeGeometry(.27, .68, 24), fur, s * .44, 1.14, -.06, headPivot);
+    ear.rotation.z = -s * .18; ear.scale.set(1, 1, .48);   // telinga segitiga pipih
+    const inner = add(new THREE.ConeGeometry(.15, .44, 18), pink, s * .43, 1.1, .07, headPivot);
+    inner.rotation.z = -s * .18; inner.scale.set(1, 1, .4);
+    const tuft = add(new THREE.ConeGeometry(.05, .22, 10), furLight, s * .52, 1.52, -.06, headPivot);
+    tuft.rotation.z = -s * .3;   // ujung bulu telinga
+    const eye = add(new THREE.SphereGeometry(.125, 26, 20),
+      new THREE.MeshStandardMaterial({ color: s < 0 ? 0xf59e0b : 0x2dd4bf, roughness: .12,
+        emissive: s < 0 ? 0x7c4a03 : 0x065f56 }), s * .3, .54, .6, headPivot);
+    eye.scale.set(1.3, .82, .5);   // mata almond
+    eye.rotation.z = s * .18;
+    eyes.push(eye);
+    const pupil = add(new THREE.SphereGeometry(.045, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0x050505 }), s * .3, .54, .665, headPivot);
+    pupil.scale.set(.42, 1.7, .35);   // pupil vertikal
+    const catch_ = add(new THREE.SphereGeometry(.028, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffffff }), s * .3 - .045, .6, .685, headPivot);
+    catch_.castShadow = false;   // catchlight
+    for (let i = 0; i < 4; i++) {
+      const pts = [new THREE.Vector3(s * .2, .2 - i * .055, .68),
+                   new THREE.Vector3(s * .62, .3 - i * .09, .66),
+                   new THREE.Vector3(s * 1.08, .34 - i * .14, .5)];
       headPivot.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
-        new THREE.LineBasicMaterial({ color: 0xd8dee8, transparent: true, opacity: .8 })));
+        new THREE.LineBasicMaterial({ color: 0xe8edf4, transparent: true, opacity: .65 })));
     }
   });
-  const muzzle = add(new THREE.SphereGeometry(.34, 28, 22), furLight, 0, .16, .62, headPivot);
-  muzzle.scale.set(1.25, .75, .8);
-  const nose = add(new THREE.ConeGeometry(.11, .12, 14), pink, 0, .3, .92, headPivot);
-  nose.rotation.x = Math.PI;
-  const tongue = add(new THREE.SphereGeometry(.16, 20, 16), pink, 0, .02, .82, headPivot);
-  tongue.scale.set(.8, .35, 1.5); tongue.visible = false;
+  [-1, 1].forEach(s => {  // moncong dua lobus
+    const lobe = add(new THREE.SphereGeometry(.19, 26, 20), furLight, s * .15, .17, .58, headPivot);
+    lobe.scale.set(1.05, .8, .95);
+  });
+  const chin = add(new THREE.SphereGeometry(.14, 22, 16), furLight, 0, .02, .55, headPivot);
+  chin.scale.set(1.1, .7, .9);
+  const nose = add(new THREE.ConeGeometry(.085, .1, 3), pink, 0, .3, .76, headPivot);
+  nose.rotation.set(Math.PI / 2 + .35, 0, Math.PI); nose.scale.set(1.25, 1, .55);  // hidung segitiga pink
+  const tongueMat = new THREE.MeshStandardMaterial({ color: 0xc96a7e, roughness: .55 });
+  const tongue = add(new THREE.SphereGeometry(.1, 20, 16), tongueMat, 0, .03, .7, headPivot);
+  tongue.scale.set(.62, .26, 1.25); tongue.visible = false;  // lidah kecil tak mencolok
   const tailPivot = new THREE.Group(); tailPivot.position.set(.55, .35, -.55); cat.add(tailPivot);
   const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0), new THREE.Vector3(.75, .05, -.35),
-    new THREE.Vector3(1.15, .5, -.15), new THREE.Vector3(1.05, 1.15, .25)]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 32, .15, 12), fur);
+    new THREE.Vector3(0, 0, 0), new THREE.Vector3(.85, .02, -.4),
+    new THREE.Vector3(1.35, .42, -.2), new THREE.Vector3(1.3, 1.15, .18),
+    new THREE.Vector3(1.05, 1.62, .42)]);
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 44, .115, 14), fur);
   tail.castShadow = true; tailPivot.add(tail);
-  add(new THREE.SphereGeometry(.19, 20, 16), furLight, 1.05, 1.18, .25, tailPivot);
-  return { cat, headPivot, pawArm, tailPivot, tongue };
+  add(new THREE.SphereGeometry(.14, 20, 16), furLight, 1.05, 1.64, .42, tailPivot).scale.set(1, 1.35, 1);
+  return { cat, headPivot, pawArm, tailPivot, tongue, eyes, chest };
 }
 function animateGrooming(parts, t, strength = 1) {
-  const cycle = (Math.sin(t * 2.6) + 1) / 2;
-  const lick = Math.pow(cycle, 1.6) * strength;
-  parts.headPivot.rotation.x = .18 + .52 * lick;
-  parts.headPivot.rotation.z = .1 * Math.sin(t * 1.3) * strength;
-  parts.headPivot.position.y = 1.78 - .16 * lick;
-  parts.pawArm.rotation.x = -1.85 * lick - .06;
-  parts.pawArm.rotation.z = -.18 * lick;
-  parts.tongue.visible = lick > .55;
-  parts.tailPivot.rotation.y = .32 * Math.sin(t * 1.9);
-  parts.tailPivot.rotation.z = .12 * Math.sin(t * 2.7 + 1);
-  parts.cat.position.y = parts.baseY + .02 * Math.sin(t * 2.6 + .6) * strength;
+  /* v11 gerakan smooth mengalir: siklus lambat, easing sinus halus */
+  const cycle = (Math.sin(t * 1.55 - .6) + 1) / 2;
+  const lick = Math.pow(cycle, 1.35) * strength;
+  parts.headPivot.rotation.x = .1 + .44 * lick;
+  parts.headPivot.rotation.z = .06 * Math.sin(t * .8) * strength;
+  parts.headPivot.rotation.y = .12 * Math.sin(t * .55) * (1 - lick);
+  parts.headPivot.position.y = 1.78 - .13 * lick;
+  parts.pawArm.rotation.x = -1.62 * lick - .05;
+  parts.pawArm.rotation.z = -.14 * lick;
+  parts.tongue.visible = lick > .62;
+  parts.tongue.scale.z = 1.25 * (0.7 + .3 * Math.sin(t * 6.0));
+  parts.tailPivot.rotation.y = .2 * Math.sin(t * 1.05);
+  parts.tailPivot.rotation.z = .07 * Math.sin(t * 1.5 + 1);
+  const breath = Math.sin(t * 1.9);
+  parts.cat.position.y = parts.baseY + .012 * breath * strength;
+  if (parts.chest) parts.chest.scale.set(.86 + .015 * breath, 1.22 + .02 * breath, .68 + .015 * breath);
+  /* kedip natural: singkat tiap ~3,4 dtk */
+  const blink = Math.pow(Math.max(0, Math.sin(t * 1.85 + 2.2)), 40);
+  (parts.eyes || []).forEach(e => { e.scale.y = .82 * (1 - .88 * blink); });
 }
 
 /* ---------- SCENE 1-2: meja, kucing, HP (0-4,92 + penutup) ---------- */
@@ -803,8 +910,8 @@ catParts.cat.position.set(-2.15, -2.18, .05);
 catParts.cat.rotation.y = .5;
 catParts.cat.scale.setScalar(1.62);  // kucing lebih besar dari HP
 deskG.add(catParts.cat);
-const notif = plane(3.9, 1.07, notifTex);
-notif.position.set(.95, -.55, .7); notif.rotation.x = -.42;
+const notif = plane(3.15, .86, notifTex);
+notif.position.set(1.62, -.18, .7); notif.rotation.x = -.42;  // v11 tak menimpa kucing/HP
 notif.material.opacity = 0; deskG.add(notif);
 pops.push({ obj: notif, at: 1.97, dur: .45, base: 1, fade: true });
 const diveGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 5.4),
@@ -815,6 +922,19 @@ const ripple = new THREE.Mesh(new THREE.TorusGeometry(.65, .035, 10, 44),
   new THREE.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
 ripple.rotation.x = Math.PI / 2; ripple.position.set(1.15, -1.88, .35);
 deskG.add(ripple);
+/* v11 fog tipis kebiruan di background untuk kedalaman */
+const fogLayers = [];
+for (let i = 0; i < 5; i++) {
+  const f = softGlow(15 - i * 1.6, 7.5 - i * .8, 0x5f7fb8, .05 + i * .012);
+  f.position.set(-2 + i * 1.7, 1.6 - i * .9, -5.5 - i * .7);
+  scene.add(f); fogLayers.push(f);
+}
+specials.push(t => {
+  fogLayers.forEach((f, i) => {
+    f.position.x = -2 + i * 1.7 + .55 * Math.sin(t * .14 + i * 1.7);
+    f.material.opacity = .045 + i * .012 + .014 * Math.sin(t * .22 + i);
+  });
+});
 const diveText = kinetic(deskG, 'Mau nonton apa\nhari ini?', 3.44, 4.28, 3.9, 1.9);
 diveText.position.x = 0.45;
 specials.push(t => {
@@ -826,7 +946,7 @@ specials.push(t => {
   const tap = Math.sin(seg(t, 29.3, 29.85) * Math.PI);
   if (tap > 0) catParts.pawArm.rotation.x = lerp(catParts.pawArm.rotation.x, -1.2, tap);
   notif.material.opacity *= 1 - seg(t, 3.9, 4.6);
-  notif.position.y = -.55 + .07 * Math.sin(t * 2.4);
+  notif.position.y = -.18 + .05 * Math.sin(t * 1.8);
   const k = seg(t, 4.45, 5.15);
   diveGlow.material.opacity = .18 * Math.sin(k * Math.PI);
   diveGlow.scale.setScalar(1 + 2.2 * k);
@@ -837,8 +957,8 @@ specials.push(t => {
   phone.userData.glow.material.opacity = .30 * phoneOn * (1 - seg(t, 4.7, 5.15));
   screenGlow.intensity = 26 * phoneOn * (t < 6 || t > 28.6 ? 1 : .25);
   const rk = seg(t, 29.55, 30.0);
-  ripple.material.opacity = .9 * (1 - rk) * seg(t, 29.55, 29.65);
-  ripple.scale.setScalar(1 + 2.0 * rk);
+  ripple.material.opacity = 0;  // v11 ring ripple dihilangkan
+  ripple.visible = false;
 });
 
 /* ---------- SCENE 3-4: Beranda + scroll (4,92-9,84; latar mini) ---------- */
@@ -855,7 +975,7 @@ specials.push(t => {
 kinetic(berandaG, 'Semua tontonanmu,\nsatu tempat.', 5.6, 7.1, 5.6);
 specials.push(t => {
   // portal zoom: panel membesar dari ukuran layar HP ke penuh
-  const k = easeMain(seg(t, 4.72, 5.22));
+  const k = easeMain(seg(t, 4.6, 5.35));
   const s = lerp(.36, 1, k);
   berandaPanel.scale.setScalar(s);
   berandaPanel.position.set(lerp(1.15, PCX, k), lerp(-.6, PCY, k), lerp(2.2, 0, k));
@@ -903,14 +1023,14 @@ for (let i = 0; i < 4; i++) {
 specials.push(t => {
   // panel pencarian masuk: ikon cari morph (connector di bawah) +
   // panel scale dari titik ikon, tanpa geser samping
-  const k = easeMain(seg(t, 9.64, 10.14));
+  const k = easeMain(seg(t, 9.52, 10.27));
   searchPanel.scale.setScalar(lerp(.55, 1, k));
   searchPanel.position.set(lerp(1.55, PCX, k), lerp(4.35, PCY, k), lerp(1.4, 0, k));
   searchPanel.material && 0;
   // poster pilihanmu: pop lalu membesar jadi backdrop detail
   const chosen = resultPosters[2];
   const popK = easeOutBack(seg(t, 12.50, 12.95));
-  const morph = easeMain(seg(t, 15.02, 15.52));
+  const morph = easeMain(seg(t, 14.9, 15.65));
   chosen.scale.set(lerp(Math.max(.001, popK), 2.5, morph), lerp(Math.max(.001, popK), 1.12, morph), 1);
   chosen.position.set(lerp(PCX - 1.22, PCX, morph), lerp(-2.65, 2.75, morph), lerp(.25, .6, morph));
   chosen.material.opacity = 1 - seg(t, 15.55, 15.95);
@@ -946,7 +1066,7 @@ badgeAt((g) => {
 specials.push(t => {
   // Glass Sheet naik: panel detail masuk dari bawah-tengah (morph
   // poster jadi backdrop di atasnya), lalu keluar mengecil ke tombol
-  const k = easeMain(seg(t, 15.02, 15.52));
+  const k = easeMain(seg(t, 14.9, 15.65));
   detailPanel.position.y = lerp(PCY - 2.6, PCY, k);
   detailPanel.scale.setScalar(lerp(.92, 1, k));
   const out = easeMain(seg(t, 18.0, 18.45));
@@ -958,6 +1078,20 @@ specials.push(t => {
 const playerG = new THREE.Group(); scene.add(playerG);
 const playerPanel = panelMesh(playerTex);
 playerG.add(playerPanel);
+/* v11 fullscreen LANDSCAPE: panel lebar berputar 90 derajat halus */
+const fsPanel = new THREE.Group();
+{
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(6.42, 3.82, .16),
+    new THREE.MeshStandardMaterial({ map: brushedTex, color: 0x9fb4cc, roughness: .38, metalness: .65 }));
+  frame.castShadow = true;
+  const shadow = contactShadow(7.6, 4.9, .85); shadow.position.set(.36, -.4, -.34);
+  const glow = softGlow(9.2, 6.0, 0x9fc4ff, .22); glow.position.set(-.25, .25, -.5);
+  const face = plane(6.2, 3.49, playerLandTex, { color: 0xe8e8e8 }); face.position.z = .1;
+  fsPanel.add(glow, shadow, frame, face);
+  fsPanel.position.set(-.3, .35, .4);
+  fsPanel.visible = false;
+  playerG.add(fsPanel);
+}
 kinetic(playerG, 'Putar, lalu\nkecilkan.', 19.1, 21.2, 4.8);
 const miniPopup = plane(3.35, 1.95, canvasTex(880, 512, (g, w, h) => {
   g.clearRect(0, 0, w, h);
@@ -999,23 +1133,26 @@ const playBtn = plane(2.1, 2.1, canvasTex(400, 400, (g) => {
 }));
 playerG.add(playBtn);
 specials.push(t => {
-  const k = easeMain(seg(t, 18.0, 18.5));
-  playerPanel.scale.setScalar(lerp(.6, 1, k));
+  const k = easeMain(seg(t, 17.9, 18.6));
+  /* masuk fullscreen: portrait mengecil, landscape berputar 90° masuk */
+  const rot = easeMain(seg(t, 18.45, 19.35));
+  const rotOut = easeMain(seg(t, 21.5, 22.3));
+  playerPanel.scale.setScalar(lerp(.6, 1, k) * (1 - .985 * rot));
   playerPanel.position.set(PCX, lerp(1.4, PCY, k), 0);
+  playerPanel.rotation.z = -.5 * rot;
+  playerPanel.visible = rot < .98 && rotOut === 0;
+  fsPanel.visible = rot > .02 && rotOut < .98;
+  fsPanel.rotation.z = lerp(-Math.PI / 2, 0, rot) + rotOut * Math.PI / 2;
+  fsPanel.scale.setScalar(lerp(.52, 1, rot) * (1 - .62 * rotOut));
+  fsPanel.position.set(lerp(-.3, .62, rotOut), lerp(.35, -2.35, rotOut), lerp(.4, 1.7, rotOut));
   // tombol Putar melebar jadi tombol play besar, ditekan, memudar
   const press = Math.sin(seg(t, 18.55, 19.1) * Math.PI);
   playBtn.position.set(PCX, 1.15, .9);
   playBtn.scale.setScalar(lerp(.45, 1, easeMain(seg(t, 18.0, 18.7))) * (1 - .14 * press));
   playBtn.material.opacity = seg(t, 18.0, 18.25) * (1 - seg(t, 19.3, 19.9));
   playBtn.visible = t > 17.95 && t < 20.0;
-  // mini player: panel mengecil ke kiri-bawah zona aman di atas Beranda
-  const m = easeMain(seg(t, 21.64, 22.24));
-  if (m > 0) {
-    playerPanel.scale.setScalar(lerp(1, .3, m));
-    playerPanel.position.set(lerp(PCX, .62, m), lerp(PCY, -2.55, m), lerp(0, 1.7, m));
-    playerPanel.rotation.y = .08 * m;
-    playerPanel.visible = m < .92;
-  } else playerPanel.visible = true;
+  // mini player: landscape berputar balik portrait + mengecil (di atas),
+  // lalu popup mini player muncul di kanan-bawah zona aman
   const mp = easeOutBack(seg(t, 21.95, 22.45));
   miniPopup.scale.setScalar(Math.max(.001, mp));
   miniPopup.material.opacity = seg(t, 21.95, 22.2);
@@ -1066,11 +1203,11 @@ const featureCards = [];
 specials.push(t => {
   featureCards.forEach((pivot, i) => {
     const flipAt = 24.10 + i * 0.492;
-    const k = easeMain(seg(t, flipAt, flipAt + .35));
+    const k = easeMain(seg(t, flipAt, flipAt + .48));
     // kartu masuk dengan flip dari belakang, lalu kartu berikutnya
     // menggantikannya; kartu lama flip keluar. Hanya kartu aktif +
     // berikutnya yang terlihat (di dalam satu scene fitur).
-    const out = easeMain(seg(t, flipAt + 0.492, flipAt + 0.492 + .35));
+    const out = easeMain(seg(t, flipAt + 0.492, flipAt + 0.492 + .48));
     pivot.visible = t >= flipAt - .01 && t < flipAt + 1.05;
     pivot.rotation.y = lerp(-Math.PI / 2, 0, k) + out * Math.PI / 2;
     pivot.scale.setScalar(lerp(.8, 1, k) * (1 - .25 * out));
@@ -1104,11 +1241,11 @@ const logoPanel = panelMesh(canvasTex(900, 1600, (g, w, h) => {
 }));
 logoG.add(logoPanel);
 specials.push(t => {
-  const k = easeMain(seg(t, 26.85, 27.35));
+  const k = easeMain(seg(t, 26.8, 27.45));
   logoPanel.scale.setScalar(lerp(.55, 1, k));
   logoPanel.position.set(PCX, lerp(1.6, PCY, k), 0);
   // zoom-out langsung ke meja: logo mengecil ke arah HP
-  const out = easeMain(seg(t, 28.55, 29.1));
+  const out = easeMain(seg(t, 28.5, 29.2));
   if (out > 0) {
     logoPanel.scale.setScalar(lerp(1, .18, out));
     logoPanel.position.set(lerp(PCX, 1.15, out), lerp(PCY, -1.2, out), lerp(0, 2.4, out));
@@ -1161,8 +1298,8 @@ const KEYS = [
   [10.60, [0.6, 1.6, 11.4], [PCX, .9, 0], 2, 52],     // punch-in zoom ikon cari
   [12.30, [-0.2, .6, 14.0], [PCX, .1, 0], -1, 48],     // hasil stagger
   [15.25, [-0.2, .8, 12.2], [PCX, .3, 0], 2, 51],      // zoom-in poster jadi backdrop
-  [18.20, [-0.2, .6, 13.8], [PCX, .2, 0], -2, 48],     // detail -> player
-  [20.66, [0.2, 1.0, 12.0], [PCX, .4, 0], 1, 51],      // zoom-in player/play
+  [18.20, [-0.2, .6, 14.4], [PCX, .2, 0], -2, 48],     // detail -> player
+  [20.66, [0.1, .8, 13.6], [-.3, .35, 0], 1, 49],      // fullscreen landscape lebar
   [22.60, [-0.2, .5, 15.2], [PCX, 0, 0], -2, 46],     // zoom-out mini player
   [24.10, [-0.2, .6, 14.0], [PCX, .1, 0], 2, 48],      // fitur flip
   [27.05, [-0.2, .7, 13.8], [PCX, .3, 0], -1, 48],     // logo
@@ -1212,16 +1349,16 @@ function renderAt(t) {
 /* Motion blur shutter 180: selama jendela transisi, seek merender
    2 subframe berjarak 1/60 dtk (setara exposure 180° di 30 fps)
    dan mengompositnya rata-rata. Di luar transisi 1 sampel. */
-const TRANSITIONS = [4.92, 9.84, 15.25, 18.20, 21.94, 24.10, 25.08, 26.06, 27.05, 28.82];
+const TRANSITIONS = [4.92, 9.84, 15.25, 18.20, 18.9, 21.9, 24.10, 25.08, 26.06, 27.05, 28.82];
 function seek(t) {
   preview = false;
-  const near = TRANSITIONS.some(b => Math.abs(t - b) < .38) || (t > 2.95 && t < 5.2);
+  const near = TRANSITIONS.some(b => Math.abs(t - b) < .55) || (t > 2.95 && t < 5.2);
   compCtx.globalAlpha = 1;
   compCtx.clearRect(0, 0, 1080, 1920);
   if (near) {
-    for (const dt of [-1 / 120, 1 / 120]) {
+    for (const dt of [-1 / 60, -1 / 180, 1 / 180, 1 / 60]) {
       renderAt(Math.min(DURATION, Math.max(0, t + dt)));
-      compCtx.globalAlpha = .5;
+      compCtx.globalAlpha = .25;
       compCtx.drawImage(renderer.domElement, 0, 0);
     }
   } else {

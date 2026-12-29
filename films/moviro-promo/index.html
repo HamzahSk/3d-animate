@@ -551,6 +551,7 @@ specials.push(t => { cari.rotation.x = 1.78 * power3InOut(seg(t, 15.0, 16.1)); }
   const typed = plane(3.9, .56, tex);
   typed.position.set(-2.05, .76, L.cari + .22); scene.add(typed);
   const word = 'petualangan'; let last = '';
+  specials.push(t => { typed.visible = t < 15.4; });
   specials.push(t => {
     const n = Math.floor(seg(t, 12.3, 13.5) * (word.length + 1));
     const s = word.slice(0, n) + (Math.floor(t * 2.4) % 2 ? '|' : ' ');
@@ -573,6 +574,7 @@ specials.push(t => { cari.rotation.x = 1.78 * power3InOut(seg(t, 15.0, 16.1)); }
     p.position.set(-3.4 + i * 1.7, -1.15, L.cari + .3);
     p.scale.setScalar(.001); scene.add(p);
     pops.push({ obj: p, at: 13.3 + i * .14, dur: .5, base: 1, fade: false });
+    specials.push(t => { p.visible = t < 15.6; });
   }
   // poster terpilih TERBELAH dua, kamera masuk menembusnya ke detail
   const chosenTex = canvasTex(360, 504, (g) => drawPoster(g, 0, 0, 360, 504, 5, 'Pilihanmu'));

@@ -381,12 +381,12 @@ function stationPanel(i, tex, w = 10.6, h = 5.96) {
   cat.position.set(cx(0) - 3.6, -1.5, -2.6); cat.material.opacity = 0; scene.add(cat);
   pops.push({ obj: cat, at: B[0] + 1 * BEAT, dur: .6, base: 1, fade: true });
   specials.push(t => { cat.position.y = -1.5 + Math.sin(t * 2.2) * .07; cat.rotation.z = Math.sin(t * 1.7) * .05; });
-  kinetic('Malam ini\nnonton apa?', cx(0) + .2, 2.95, -3.3, B[0] + 1 * BEAT, B[1] + .4, { width: 7.8 });
+  kinetic('Malam ini\nnonton apa?', cx(0) + .2, 3.12, -3.3, B[0] + 1 * BEAT, B[1] + .4, { width: 7.8 });
 }
 
 /* ---------- Adegan 2: Beranda ---------- */
 stationPanel(1, berandaTex);
-kinetic('Semua tontonanmu,\nsatu tempat.', cx(1), 2.95, -3.3, B[1] + 1 * BEAT, B[2] + .4, { width: 8.4 });
+kinetic('Semua tontonanmu,\nsatu tempat.', cx(1), 3.12, -3.3, B[1] + 1 * BEAT, B[2] + .4, { width: 8.4 });
 
 /* ---------- Adegan 3: ekstensi ---------- */
 stationPanel(2, ekstensiTex);
@@ -395,7 +395,7 @@ stationPanel(2, ekstensiTex);
   check.position.set(cx(2) + 3.4, 1.15, -3.6); check.material.opacity = 0; scene.add(check);
   pops.push({ obj: check, at: B[2] + 3 * BEAT, dur: .45, base: 1, fade: true });
 }
-kinetic('Tambah sumbermu\nsendiri.', cx(2), 2.95, -3.3, B[2] + 1 * BEAT, B[3] + .4, { width: 8.4 });
+kinetic('Tambah sumbermu\nsendiri.', cx(2), 3.12, -3.3, B[2] + 1 * BEAT, B[3] + .4, { width: 8.4 });
 
 /* ---------- Adegan 4: pencarian (teks diketik) ---------- */
 stationPanel(3, cariTex);
@@ -428,7 +428,7 @@ stationPanel(3, cariTex);
     });
   }
 }
-kinetic('Cari. Ketemu.', cx(3), 2.95, -3.3, B[3] + 4.6 * BEAT, B[4] + .4, { width: 8.4 });
+kinetic('Cari. Ketemu.', cx(3), 3.12, -3.3, B[3] + 4.6 * BEAT, B[4] + .4, { width: 8.4 });
 
 /* ---------- Adegan 5: detail Glass Sheet ---------- */
 stationPanel(4, detailTex);
@@ -442,7 +442,7 @@ stationPanel(4, detailTex);
     hi.material.opacity = .34 * seg(t, B[4] + 2 * BEAT, B[4] + 2.6 * BEAT);
   });
 }
-kinetic('Detail rapi, episode\ntinggal pilih.', cx(4), 2.95, -3.3, B[4] + 1 * BEAT, B[5] + .4, { width: 8.4 });
+kinetic('Detail rapi, episode\ntinggal pilih.', cx(4), 3.12, -3.3, B[4] + 1 * BEAT, B[5] + .4, { width: 8.4 });
 
 /* ---------- Adegan 6: player ---------- */
 stationPanel(5, playerTex);
@@ -470,7 +470,7 @@ stationPanel(5, playerTex);
     prog.position.x = cx(5) - 2.9 + (5.8 * prog.scale.x) / 2;
   });
 }
-kinetic('Putar.', cx(5), 2.95, -3.3, B[5] + 3 * BEAT, B[6] + .4, { width: 4.6, size: 150 });
+kinetic('Putar.', cx(5), 3.12, -3.3, B[5] + 3 * BEAT, B[6] + .4, { width: 4.6, size: 150 });
 
 /* ---------- Adegan 7: lanjut menonton (dinding kartu) ---------- */
 {
@@ -500,7 +500,7 @@ kinetic('Putar.', cx(5), 2.95, -3.3, B[5] + 3 * BEAT, B[6] + .4, { width: 4.6, s
   pops.push({ obj: cat, at: B[6] + 2 * BEAT, dur: .6, base: 1, fade: true });
   specials.push(t => { cat.position.y = -2.0 + Math.sin(t * 1.8) * .06; });
 }
-kinetic('Lanjutin\nkapan aja.', cx(6), 2.95, -3.3, B[6] + 1 * BEAT, B[7] + .4, { width: 8.4 });
+kinetic('Lanjutin\nkapan aja.', cx(6), 3.12, -3.3, B[6] + 1 * BEAT, B[7] + .4, { width: 8.4 });
 
 /* ---------- Adegan 8: Android -> Windows ---------- */
 {
@@ -521,7 +521,7 @@ kinetic('Lanjutin\nkapan aja.', cx(6), 2.95, -3.3, B[6] + 1 * BEAT, B[7] + .4, {
     phone.rotation.y = .28 - .28 * k;
   });
 }
-kinetic('Di HP bisa.\nDi Windows juga bisa.', cx(7), 2.95, -3.3, B[7] + 1 * BEAT, B[8] + .4, { width: 8.4 });
+kinetic('Di HP bisa.\nDi Windows juga bisa.', cx(7), 3.12, -3.3, B[7] + 1 * BEAT, B[8] + .4, { width: 8.4 });
 
 /* ---------- Adegan 9: tema gelap -> terang mint ---------- */
 {
@@ -556,7 +556,7 @@ kinetic('Di HP bisa.\nDi Windows juga bisa.', cx(7), 2.95, -3.3, B[7] + 1 * BEAT
   cat.position.set(cx(8) - 5.4, -2.1, -3.0); cat.material.opacity = 0; scene.add(cat);
   pops.push({ obj: cat, at: B[8] + 3 * BEAT, dur: .6, base: 1, fade: true });
 }
-kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 2.95, -3.3, B[8] + 1 * BEAT, B[9] + .4, { width: 8.4 });
+kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 3.12, -3.3, B[8] + 1 * BEAT, B[9] + .4, { width: 8.4 });
 
 /* ---------- Adegan 10: logo + CTA + loop ke meja ---------- */
 {
@@ -567,7 +567,7 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 2.95, -3.3, B[8] + 1 * BEAT, 
   const name = textPlane('MoviRo', 6.4, { size: 170 });
   name.position.set(cx(9), -.45, -4.4); name.material.opacity = 0; scene.add(name);
   pops.push({ obj: name, at: B[9] + 1.2 * BEAT, dur: .6, base: 1, fade: true });
-  const tag = textPlane('Satu layar, semua tontonanmu.', 10.6, { size: 92, color: '#bcd2ea' });
+  const tag = textPlane('Satu layar, semua tontonanmu.', 9.0, { size: 92, color: '#bcd2ea' });
   tag.position.set(cx(9), -1.6, -4.4); tag.material.opacity = 0; scene.add(tag);
   pops.push({ obj: tag, at: B[9] + 2 * BEAT, dur: .6, base: 1, fade: true });
   ['Android', 'Windows'].forEach((lab, i) => {
@@ -580,11 +580,11 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 2.95, -3.3, B[8] + 1 * BEAT, 
     const badge = plane(2.9, .88, badgeTex);
     badge.position.set(cx(9) - 1.7 + i * 3.4, -2.55, -4.2);
     badge.material.opacity = 0; scene.add(badge);
-    pops.push({ obj: badge, at: B[9] + (2.8 + i * .7) * BEAT, dur: .5, base: 1, fade: true });
+    pops.push({ obj: badge, at: B[9] + (2.1 + i * .6) * BEAT, dur: .5, base: 1, fade: true });
   });
   const cta = textPlane('Download sekarang', 6.8, { size: 104, color: GOLD });
   cta.position.set(cx(9), 3.42, -4.2); cta.material.opacity = 0; scene.add(cta);
-  pops.push({ obj: cta, at: B[9] + 3.4 * BEAT, dur: .55, base: 1, fade: true });
+  pops.push({ obj: cta, at: B[9] + 2.9 * BEAT, dur: .55, base: 1, fade: true });
   // replika meja pembuka untuk loop (stasiun 10)
   const desk = new THREE.Mesh(new THREE.BoxGeometry(11, .32, 6.4),
     new THREE.MeshStandardMaterial({ map: woodTex, roughness: .85 }));
@@ -605,7 +605,7 @@ kinetic('Gelap elegan,\nterang juga bisa.', cx(8), 2.95, -3.3, B[8] + 1 * BEAT, 
 // menuju fokus adegan berikutnya (whip glide, FOV melebar).
 const KEYS = [], ROLL = [], FOV = [];
 for (let i = 0; i < STATIONS; i++) {
-  const t0 = B[i], t1 = B[i + 1], tm = t0 + (t1 - t0) * .55;
+  const t0 = B[i], t1 = B[i + 1], tm = t0 + (t1 - t0) * (i === STATIONS - 1 ? .8 : .55);
   KEYS.push([t0, [cx(i) - 7.6, .85, 5.4], [cx(i) + .3, .25, -5.0]]);
   KEYS.push([tm, [cx(i) - 3.6, .35, 6.6], [cx(i) + .9, .25, -5.0]]);
   ROLL.push([t0, i % 2 ? 2.4 : -2.6], [tm, i % 2 ? -.8 : .9]);

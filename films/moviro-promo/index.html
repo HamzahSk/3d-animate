@@ -704,8 +704,10 @@ function posterPlane(i, w = 1.55, h = 2.17, label) {
 
 /* ---------- kucing hitam stylized 3D ---------- */
 function buildCat() {
-  const fur = new THREE.MeshStandardMaterial({ map: furTex, color: 0xb9c0cf, roughness: .96 });
-  const furLight = new THREE.MeshStandardMaterial({ map: furTex, color: 0xd7dde9, roughness: .96 });
+  /* sheen = lapisan serat halus di tepi siluet, bikin bulu terlihat lembut */
+  const furProps = { map: furTex, roughness: .92, sheen: .85, sheenRoughness: .5, sheenColor: new THREE.Color(0x6b7890) };
+  const fur = new THREE.MeshPhysicalMaterial({ ...furProps, color: 0xb9c0cf });
+  const furLight = new THREE.MeshPhysicalMaterial({ ...furProps, color: 0xd7dde9 });
   const pink = new THREE.MeshStandardMaterial({ color: 0xe88ca0, roughness: .6 });
   const cat = new THREE.Group();
   const add = (geo, mat, x, y, z, parent = cat) => {
@@ -804,17 +806,22 @@ function buildCat() {
   return { cat, headPivot, pawArm, tailPivot, tongue, eyes, chest };
 }
 function animateGrooming(parts, t, strength = 1) {
-  /* v11 gerakan smooth mengalir: siklus lambat, easing sinus halus */
-  const cycle = (Math.sin(t * 1.55 - .6) + 1) / 2;
-  const lick = Math.pow(cycle, 1.35) * strength;
-  parts.headPivot.rotation.x = .1 + .44 * lick;
-  parts.headPivot.rotation.z = .06 * Math.sin(t * .8) * strength;
-  parts.headPivot.rotation.y = .12 * Math.sin(t * .55) * (1 - lick);
-  parts.headPivot.position.y = 1.78 - .13 * lick;
-  parts.pawArm.rotation.x = -1.62 * lick - .05;
-  parts.pawArm.rotation.z = -.14 * lick;
-  parts.tongue.visible = lick > .62;
-  parts.tongue.scale.z = 1.25 * (0.7 + .3 * Math.sin(t * 6.0));
+  /* v15 menjilati bulu: paw diangkat ke mulut (ease-in-out halus),
+     kepala menunduk mengikuti, lalu sapuan kecil bolak-balik seperti
+     lidah merapikan bulu. Siklus ~5 dtk, tanpa sentakan. */
+  const smooth = x => x * x * (3 - 2 * x);
+  const cycle = .5 + .5 * Math.sin(t * 1.25 - 1.2);
+  const lift = smooth(clamp01((cycle - .25) / .6)) * strength;      // paw naik-turun
+  const stroke = Math.sin(t * 4.2) * lift;                           // sapuan lidah
+  const breathe = Math.sin(t * 1.9);
+  parts.headPivot.rotation.x = .1 + .4 * lift + .03 * stroke;
+  parts.headPivot.rotation.z = .07 * Math.sin(t * .8) * strength + .05 * stroke;
+  parts.headPivot.rotation.y = .12 * Math.sin(t * .55) * (1 - lift);
+  parts.headPivot.position.y = 1.78 - .12 * lift;
+  parts.pawArm.rotation.x = -1.5 * lift - .05 + .07 * stroke;
+  parts.pawArm.rotation.z = -.14 * lift + .04 * stroke;
+  parts.tongue.visible = lift > .55;
+  parts.tongue.scale.z = 1.25 * (0.8 + .2 * Math.sin(t * 8.4));
   parts.tailPivot.rotation.y = .2 * Math.sin(t * 1.05);
   parts.tailPivot.rotation.z = .07 * Math.sin(t * 1.5 + 1);
   const breath = Math.sin(t * 1.9);

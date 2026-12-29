@@ -128,8 +128,9 @@ const scare=new THREE.Group();scare.position.set(4.6,0,-2.6);S.add(scare);
  const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.42,.95,10),cloth);body.position.y=1.32;scare.add(body);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,14,12),straw);head.position.y=2.12;scare.add(head);
  const hat=new THREE.Mesh(new THREE.ConeGeometry(.48,.34,14),mat('#c9a24e'));hat.position.y=2.42;scare.add(hat);
- scare.traverse(o=>{if(o.isMesh){o.castShadow=true;
-  if(o.geometry.type!=='SphereGeometry'){const h=new THREE.Mesh(o.geometry,inkMat());o.add(h);INKH.push(h)}}})})();
+ const scareMeshes=[];scare.traverse(o=>{if(o.isMesh)scareMeshes.push(o)});
+ scareMeshes.forEach(o=>{o.castShadow=true;
+  if(o.geometry.type!=='SphereGeometry'){const h=new THREE.Mesh(o.geometry,inkMat());o.add(h);INKH.push(h)}})})();
 // bebek-bebek (panel 4 mendongak)
 const ducks=[];
 for(let i=0;i<5;i++){const d=new THREE.Group();d.position.set(5.4+i*.85,0,2.15+(i%2)*.5);S.add(d);

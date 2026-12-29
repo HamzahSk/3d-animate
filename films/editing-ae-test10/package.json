@@ -1,0 +1,1 @@
+{"dependencies":{"playwright":"^1.57.0","three":"^0.180.0"},"name":"editing-ae-test10","private":true,"scripts":{"audio":"node audio.mjs out/audio.wav","render":"node render.mjs","stills":"node render.mjs --stills"},"type":"module"}

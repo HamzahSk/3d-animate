@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Editing AE test 10s — Three.js continuous camera</title>
+<style>
+  html,body{margin:0;padding:0;background:#14100d;overflow:hidden}
+  #stage{position:relative;width:1280px;height:720px}
+  canvas{display:block}
+  #vignette{position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 46%,transparent 58%,rgba(10,6,4,.38) 100%)}
+</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="stage"><div id="vignette"></div></div>
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================
+   Editing AE — test 10 detik, SATU dunia 3D kontinu.
+   Prinsip dolly3d: renderAt(t) fungsi murni dari t (deterministik,
+   bisa di-seek maju/mundur), kamera di rail CatmullRomCurve3
+   (posisi + target terpisah, arc-length via getPointAt).
+   Easing ala GSAP: power3.inOut / back.out(1.7) ditulis manual
+   sebagai fungsi murni agar seek tidak bergantung state tween.
+   Nol hard cut / fade / section swap: semua set ada di ruang yang
+   sama, transisi = kamera bergerak & menembus tombol Follow yang
+   membelah membuka (occlusion).
+   Alur: meja+HP -> notifikasi -> kata melayang -> UI profil
+         "I'm your biggest FAN" -> menembus Follow -> polaroid.
+   ============================================================ */
+const DURATION = 10, FPS = 30;
+const clamp01 = x => Math.min(1, Math.max(0, x));
+const lerp = (a, b, x) => a + (b - a) * x;
+// smootherstep (quintic, turunan nol di ujung)
+const smoother = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+// campuran linear+smootherstep: kecepatan TIDAK nol di batas segmen
+// (kamera tidak berhenti mendadak), tapi tetap melambat halus.
+const glide = x => 0.38 * clamp01(x) + 0.62 * smoother(x);
+const power3InOut = x => { x = clamp01(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const backOut = (x, s = 1.7) => { x = clamp01(x); const u = x - 1; return 1 + (s + 1) * u * u * u + s * u * u; };
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+// hash deterministik untuk sebaran bintang/kartu (bukan Math.random)
+const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 720, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b130e);
+scene.fog = new THREE.Fog(0x1b130e, 26, 60);
+const camera = new THREE.PerspectiveCamera(43, 1280 / 720, 0.05, 120);
+
+scene.add(new THREE.HemisphereLight(0xfff2e0, 0x2a1c12, 1.05));
+const sun = new THREE.DirectionalLight(0xffe7c4, 2.4);
+sun.position.set(-4, 9, 7); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -8; sun.shadow.camera.right = 22;
+sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -6;
+scene.add(sun);
+const blueGlow = new THREE.PointLight(0x3b82f6, 60, 18, 1.8);
+blueGlow.position.set(10, 0.5, 0.5); scene.add(blueGlow);
+const warmFill = new THREE.PointLight(0xffc98a, 26, 16, 1.9);
+warmFill.position.set(0, 3.5, 4); scene.add(warmFill);
+
+/* ---------- tekstur canvas ---------- */
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+const rockyImg = new Image();
+await new Promise((res, rej) => { rockyImg.onload = res; rockyImg.onerror = rej; rockyImg.src = 'assets/rocky.jpg'; });
+// gambar Rocky "cover" ke kotak tujuan
+function drawRockyCover(g, x, y, w, h, focusY = 0.32) {
+  const s = Math.max(w / rockyImg.width, h / rockyImg.height);
+  const dw = rockyImg.width * s, dh = rockyImg.height * s;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.drawImage(rockyImg, x + (w - dw) / 2, y + (h - dh) * focusY, dw, dh);
+  g.restore();
+}
+
+const woodTex = canvasTex(1024, 512, (g, w, h) => {
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#a9744a'); grad.addColorStop(1, '#7d4f2c');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = `rgba(${60 + hash(i) * 60},${34 + hash(i + 9) * 34},16,${0.12 + hash(i + 3) * 0.2})`;
+    g.lineWidth = 1 + hash(i + 5) * 3; g.beginPath();
+    const y = hash(i + 1) * h; g.moveTo(0, y);
+    g.bezierCurveTo(w * .3, y + (hash(i + 2) - .5) * 22, w * .7, y + (hash(i + 4) - .5) * 22, w, y);
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(0,0,0,.18)';
+  for (let i = 1; i < 4; i++) g.fillRect(0, i * h / 4 - 2, w, 4);
+});
+woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(3, 2);
+
+const wallTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#e8dcc8'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(150,124,92,${hash(i) * 0.14})`;
+    g.fillRect(hash(i + 40) * w, hash(i + 80) * h, 2, 2);
+  }
+});
+wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(6, 3);
+
+const lockTex = canvasTex(540, 1080, (g, w, h) => {
+  drawRockyCover(g, 0, 0, w, h, 0.18);
+  const grad = g.createLinearGradient(0, 0, 0, h * .42);
+  grad.addColorStop(0, 'rgba(20,12,6,.55)'); grad.addColorStop(1, 'rgba(20,12,6,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h * .42);
+  g.fillStyle = '#fff'; g.textAlign = 'center';
+  g.font = '600 44px system-ui, sans-serif'; g.fillText('Selasa, 29 Desember', w / 2, 118);
+  g.font = '800 168px system-ui, sans-serif'; g.fillText('20:11', w / 2, 282);
+  g.font = '500 36px system-ui, sans-serif';
+  g.fillText('cause you know that baby I…', w / 2, h - 150);
+  g.fillStyle = 'rgba(255,255,255,.9)'; rr(g, w / 2 - 90, h - 58, 180, 10, 5); g.fill();
+});
+
+const notifTex = canvasTex(1024, 300, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 34; g.shadowOffsetY = 14;
+  g.fillStyle = 'rgba(248,248,250,.97)'; rr(g, 26, 26, w - 52, h - 52, 52); g.fill();
+  g.shadowColor = 'transparent';
+  const grad = g.createLinearGradient(60, 60, 190, 190);
+  grad.addColorStop(0, '#f59e0b'); grad.addColorStop(.55, '#ec4899'); grad.addColorStop(1, '#8b5cf6');
+  g.fillStyle = grad; rr(g, 62, 78, 132, 132, 38); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 11; rr(g, 92, 108, 72, 72, 24); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 144, 17, 0, 7); g.fill();
+  g.beginPath(); g.arc(178, 94, 8, 0, 7); g.fill();
+  g.textAlign = 'left'; g.fillStyle = '#111827';
+  g.font = '700 56px system-ui, sans-serif';
+  g.fillText('rocky shared a new post', 232, 140);
+  g.fillStyle = '#6b7280'; g.font = '500 46px system-ui, sans-serif';
+  g.fillText('baru saja • ketuk untuk lihat', 232, 208);
+});
+
+// Panel profil dengan LUBANG transparan di belakang tombol Follow:
+// kamera menembus lubang ini saat tombol membelah membuka.
+const profileTex = canvasTex(1120, 1120, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = '#0b1220'; rr(g, 0, 0, w, h, 64); g.fill();
+  g.strokeStyle = 'rgba(96,165,250,.35)'; g.lineWidth = 4; rr(g, 4, 4, w - 8, h - 8, 60); g.stroke();
+  g.fillStyle = '#f8fafc'; g.textAlign = 'left';
+  g.font = '800 62px system-ui, sans-serif'; g.fillText('@rocky.placeholder', 72, 118);
+  g.fillStyle = '#60a5fa'; g.beginPath(); g.arc(880, 96, 26, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 8; g.beginPath();
+  g.moveTo(866, 96); g.lineTo(877, 108); g.lineTo(896, 84); g.stroke();
+  // avatar lingkaran
+  g.save(); g.beginPath(); g.arc(220, 330, 128, 0, 7); g.clip();
+  drawRockyCover(g, 92, 202, 256, 256, 0.05); g.restore();
+  g.strokeStyle = '#ec4899'; g.lineWidth = 10;
+  g.beginPath(); g.arc(220, 330, 134, 0, 7); g.stroke();
+  // statistik
+  g.textAlign = 'center';
+  const stats = [['139', 'posts'], ['3.4M', 'followers'], ['11', 'following']];
+  stats.forEach(([n, l], i) => {
+    const x = 540 + i * 205;
+    g.fillStyle = '#f8fafc'; g.font = '800 72px system-ui, sans-serif'; g.fillText(n, x, 322);
+    g.fillStyle = '#94a3b8'; g.font = '500 42px system-ui, sans-serif'; g.fillText(l, x, 382);
+  });
+  g.textAlign = 'left'; g.fillStyle = '#e2e8f0';
+  g.font = '700 54px system-ui, sans-serif'; g.fillText('Rocky 🦊 placeholder', 72, 548);
+  g.fillStyle = '#94a3b8'; g.font = '500 46px system-ui, sans-serif';
+  g.fillText('subjek asli tinggal ganti foto ini', 72, 614);
+  // lubang tombol (koordinat panel 5.6x5.6, tombol di y=-1.9 relatif panel)
+  g.globalCompositeOperation = 'destination-out';
+  rr(g, w / 2 - 360, 838, 720, 196, 98); g.fill();
+  g.globalCompositeOperation = 'source-over';
+});
+
+function wordTex(word, color, italic = false) {
+  return canvasTex(1024, 320, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `${italic ? 'italic ' : ''}900 215px system-ui, sans-serif`;
+    g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 26; g.shadowOffsetY = 12;
+    // chromatic fringe tipis
+    g.fillStyle = 'rgba(239,68,68,.75)'; g.fillText(word, w / 2 - 7, h / 2);
+    g.fillStyle = 'rgba(59,130,246,.75)'; g.fillText(word, w / 2 + 7, h / 2);
+    g.fillStyle = color; g.fillText(word, w / 2, h / 2);
+  });
+}
+function polaroidTex(syllable, tiltSeed) {
+  return canvasTex(640, 800, (g, w, h) => {
+    g.fillStyle = '#fdfaf3'; g.fillRect(0, 0, w, h);
+    g.save(); g.beginPath(); g.rect(42, 42, w - 84, 556); g.clip();
+    drawRockyCover(g, 42, 42, w - 84, 556, 0.12 + tiltSeed * 0.1); g.restore();
+    g.fillStyle = '#292018'; g.textAlign = 'center';
+    g.font = 'italic 700 118px "Segoe Print","Comic Sans MS",cursive';
+    g.fillText(syllable, w / 2, 716);
+    // selotip
+    g.save(); g.translate(w / 2, 6); g.rotate(-0.05);
+    g.fillStyle = 'rgba(245,222,160,.75)'; g.fillRect(-110, -16, 220, 52); g.restore();
+  });
+}
+function followHalfTex(text, alignRight) {
+  return canvasTex(512, 256, (g, w, h) => {
+    const grad = g.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#2563eb'); grad.addColorStop(1, '#1d4ed8');
+    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(0, 0, w, 70);
+    g.fillStyle = '#fff'; g.textBaseline = 'middle';
+    g.font = '800 118px system-ui, sans-serif';
+    g.textAlign = alignRight ? 'right' : 'left';
+    g.fillText(text, alignRight ? w - 6 : 6, h / 2 + 6);
+  });
+}
+
+/* ---------- material & helper mesh ---------- */
+const std = (opts) => new THREE.MeshStandardMaterial(opts);
+function box(w, h, d, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function plane(w, h, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  m.position.set(x, y, z); m.receiveShadow = true;
+  return m;
+}
+
+/* ---------- SET 1: meja + HP (x≈0) ---------- */
+const world = new THREE.Group(); scene.add(world);
+const desk = box(11.5, 0.35, 9, std({ map: woodTex, roughness: .8 }), -1.2, -2.05, 0.6);
+world.add(desk);
+const deskWall = plane(13, 11, std({ map: wallTex, roughness: .95 }), -2.2, 2.2, -3.6);
+world.add(deskWall);
+
+const phone = new THREE.Group();
+phone.position.set(0, 0.42, -0.7); phone.rotation.set(-0.05, 0.16, 0.02);
+phone.add(box(2.35, 4.7, 0.2, std({ color: 0x111318, roughness: .35, metalness: .55 })));
+const screen = plane(2.14, 4.48, new THREE.MeshBasicMaterial({ map: lockTex }), 0, 0, 0.115);
+phone.add(screen);
+world.add(phone);
+// sandaran HP + polaroid kecil di meja
+const stand = box(1.7, 0.14, 1.1, std({ color: 0x3a2a1c, roughness: .7 }), 0, -1.82, -0.55);
+world.add(stand);
+[['PA', -3.1, -0.4, 0.5], ['RA', 3.0, -0.2, -0.4]].forEach(([s, x, z, ry], i) => {
+  const p = plane(1.35, 1.7, std({ map: polaroidTex(s, i * .5), roughness: .9 }), x, -1.68, z);
+  p.rotation.set(-Math.PI / 2 + 0.18, 0, ry); world.add(p);
+});
+// buku + cangkir properti meja
+world.add(box(2.4, 0.28, 1.8, std({ color: 0x7c2d3e, roughness: .8 }), -3.6, -1.74, 1.2));
+world.add(box(2.1, 0.24, 1.6, std({ color: 0x1e4d5c, roughness: .8 }), -3.55, -1.48, 1.25));
+const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.72, 28),
+  std({ color: 0xf3ead9, roughness: .4 }));
+mug.position.set(3.4, -1.52, 1.5); mug.castShadow = true; world.add(mug);
+
+// notifikasi melayang
+const notif = plane(3.1, 0.91, new THREE.MeshBasicMaterial({ map: notifTex, transparent: true }),
+  2.35, 2.0, -0.1);
+notif.rotation.y = -0.22; world.add(notif);
+
+/* ---------- SET 2: kata melayang + UI profil (x≈4..10) ---------- */
+// dinding gelap UI (dua sisi + atas, tengah terbuka = koridor kamera)
+const darkMat = std({ color: 0x0a101d, roughness: .92 });
+world.add(plane(7, 11, darkMat, 5.2, 2.0, -5.2));
+world.add(plane(6, 11, darkMat, 14.6, 2.0, -5.2));
+world.add(plane(8, 4.2, darkMat, 10, 5.4, -5.2));
+// bintang / partikel di zona gelap
+{
+  const n = 260, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = 3 + hash(i) * 11; pos[i * 3 + 1] = -2 + hash(i + 500) * 7.5;
+    pos[i * 3 + 2] = -4.6 + hash(i + 900) * 2.4;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  world.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0x93c5fd, size: 0.045, transparent: true, opacity: .8 })));
+}
+const words = [
+  { text: "I'm",     x: 3.3, y: 1.6, z: -0.7, w: 1.7, color: '#ffffff', at: 2.55, rz: -0.04 },
+  { text: 'your',    x: 4.6, y: 0.85, z: -1.3, w: 2.0, color: '#ffffff', at: 2.95, rz: 0.03, italic: true },
+  { text: 'biggest', x: 6.1, y: 1.78, z: -1.9, w: 2.9, color: '#ffffff', at: 3.35, rz: -0.02 },
+  { text: 'FAN',     x: 7.05, y: -0.4, z: -2.3, w: 2.1, color: '#3b82f6', at: 3.75, rz: 0.05 },
+].map(d => {
+  const m = plane(d.w, d.w * 0.3125, new THREE.MeshBasicMaterial({
+    map: wordTex(d.text, d.color, d.italic), transparent: true, depthWrite: false }),
+    d.x, d.y, d.z);
+  m.rotation.z = d.rz; m.userData = d; world.add(m); return m;
+});
+
+const profile = plane(5.6, 5.6, new THREE.MeshBasicMaterial({
+  map: profileTex, transparent: true, alphaTest: 0.45 }), 10, 0.65, -3.45);
+world.add(profile);
+// bingkai fisik panel profil
+const frameMat = std({ color: 0x16233c, roughness: .45, metalness: .3 });
+world.add(box(5.85, 0.16, 0.18, frameMat, 10, 3.5, -3.5));
+world.add(box(5.85, 0.16, 0.18, frameMat, 10, -2.2, -3.5));
+world.add(box(0.16, 5.85, 0.18, frameMat, 7.13, 0.65, -3.5));
+world.add(box(0.16, 5.85, 0.18, frameMat, 12.87, 0.65, -3.5));
+
+// tombol Follow dua belahan yang membelah membuka
+const BTN = { x: 10, y: -1.25, z: -3.28 };
+function followHalf(text, side) {
+  const mats = [std({ color: 0x1d4ed8, roughness: .35 }), std({ color: 0x1d4ed8, roughness: .35 }),
+    std({ color: 0x2563eb, roughness: .35 }), std({ color: 0x1e40af, roughness: .35 }),
+    new THREE.MeshBasicMaterial({ map: followHalfTex(text, side < 0) }),
+    std({ color: 0x1d4ed8, roughness: .35 })];
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.92, 1.0, 0.24), mats);
+  m.castShadow = true; m.position.set(BTN.x + side * 0.97, BTN.y, BTN.z);
+  m.userData.side = side; world.add(m); return m;
+}
+const followL = followHalf('Fol', -1), followR = followHalf('low', 1);
+
+/* ---------- SET 3: dinding polaroid (z=-10.5, x 6..21) ---------- */
+world.add(plane(19, 10.5, std({ map: wallTex, roughness: .95 }), 13.5, 1.4, -10.6));
+// lantai penghubung semua zona
+const floor = plane(34, 22, std({ color: 0x241a12, roughness: .9 }), 8, -2.62, -3);
+floor.rotation.x = -Math.PI / 2; world.add(floor);
+// tali lampu di dinding polaroid
+{
+  const pts = [];
+  for (let i = 0; i <= 60; i++) {
+    const x = 5.5 + i / 60 * 16;
+    pts.push(new THREE.Vector3(x, 3.55 - Math.abs(Math.sin(i / 60 * Math.PI * 4)) * 0.35, -10.35));
+  }
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({ color: 0x8a6d4a }));
+  world.add(line);
+  const bulbGeo = new THREE.SphereGeometry(0.07, 12, 10);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  for (let i = 0; i < 17; i++) {
+    const x = 5.5 + i / 16 * 16;
+    const b = new THREE.Mesh(bulbGeo, bulbMat);
+    b.position.set(x, 3.48 - Math.abs(Math.sin(i / 16 * Math.PI * 4)) * 0.35, -10.32);
+    world.add(b);
+  }
+}
+const SHUTTER_AT = [7.80, 8.32, 8.85, 9.37]; // ketukan 115 BPM
+const polaroids = ['PA', 'PA', 'RA', 'ZZI'].map((s, i) => {
+  const grp = new THREE.Group();
+  const x = 8.2 + i * 3.2;
+  grp.position.set(x, 0.55, -10.42); grp.rotation.z = (i % 2 ? -1 : 1) * 0.035;
+  const card = plane(2.5, 3.125, std({ map: polaroidTex(s, i * .33), roughness: .9 }));
+  card.castShadow = true; grp.add(card);
+  const flash = plane(2.5, 3.125, new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }), 0, 0, 0.03);
+  grp.add(flash); grp.userData = { flash, at: SHUTTER_AT[i] };
+  world.add(grp); return grp;
+});
+
+/* ---------- rail kamera (posisi + target terpisah) ---------- */
+const KEYS = [
+  // t,    kamera,                 target
+  [0.0, [-3.2, 1.70, 6.2],  [0.0, 0.50, -0.6]],
+  [1.2, [-1.7, 1.25, 4.6],  [0.2, 0.55, -0.6]],
+  [2.0, [0.45, 1.35, 3.6],  [2.55, 1.75, 0.1]],
+  [2.9, [2.9, 1.15, 3.35],  [5.3, 1.00, -1.7]],
+  [3.9, [5.3, 0.95, 2.9],   [8.3, 0.75, -3.0]],
+  [4.9, [7.4, 0.55, 2.15],  [10.0, 0.35, -3.45]],
+  [5.7, [8.8, -0.30, 0.8],  [10.0, -1.10, -3.3]],
+  [6.6, [9.9, -1.20, -1.9], [10.0, -1.05, -7.0]],
+  [7.3, [10.2, -0.55, -4.9], [11.0, 0.40, -10.5]],
+  [8.1, [12.0, 0.20, -6.0], [12.8, 0.50, -10.5]],
+  [9.0, [14.3, 0.35, -6.4], [15.0, 0.50, -10.5]],
+  [10.0, [16.2, 0.45, -6.9], [17.0, 0.55, -10.5]],
+];
+const posCurve = new THREE.CatmullRomCurve3(
+  KEYS.map(k => new THREE.Vector3(...k[1])), false, 'centripetal');
+const lookCurve = new THREE.CatmullRomCurve3(
+  KEYS.map(k => new THREE.Vector3(...k[2])), false, 'centripetal');
+// fraksi arc-length tiap control point (approx dari sampel rapat)
+function controlFractions(curve, pts) {
+  const N = 2000, samples = curve.getSpacedPoints(N);
+  return pts.map(p => {
+    let best = 0, bd = 1e9;
+    for (let i = 0; i <= N; i++) {
+      const d = samples[i].distanceToSquared(new THREE.Vector3(...p));
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best / N;
+  });
+}
+const posU = controlFractions(posCurve, KEYS.map(k => k[1]));
+const lookU = controlFractions(lookCurve, KEYS.map(k => k[2]));
+
+// keyframe skalar (roll derajat, fov) diinterpolasi glide yang sama
+const ROLL = [[0, -4], [2.0, -1], [2.9, 3.2], [4.9, -2], [6.6, 0], [8.1, 1.8], [10, 0]];
+const FOV = [[0, 42], [2.0, 44], [2.9, 50], [4.2, 44], [5.7, 47], [6.6, 50], [7.6, 44], [10, 43]];
+function track(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const [ta, va] = keys[i], [tb, vb] = keys[i + 1];
+    if (t <= tb) return lerp(va, vb, glide((t - ta) / (tb - ta)));
+  }
+  return keys[keys.length - 1][1];
+}
+
+/* ---------- renderAt(t): murni, deterministik ---------- */
+function renderAt(t) {
+  t = Math.min(DURATION, Math.max(0, t));
+  // segmen rail
+  let i = 0;
+  while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
+  const x = glide((t - KEYS[i][0]) / (KEYS[i + 1][0] - KEYS[i][0]));
+  const pos = posCurve.getPointAt(lerp(posU[i], posU[i + 1], x));
+  const look = lookCurve.getPointAt(lerp(lookU[i], lookU[i + 1], x));
+  camera.position.copy(pos);
+  camera.lookAt(look);
+  camera.rotateZ(THREE.MathUtils.degToRad(track(ROLL, t)));
+  camera.fov = track(FOV, t);
+  camera.updateProjectionMatrix();
+
+  // notifikasi pop (back.out) + bob halus
+  const np = backOut(seg(t, 1.45, 1.95), 1.9);
+  notif.scale.setScalar(Math.max(0.001, np));
+  notif.position.y = 2.0 + Math.sin(t * 2.1) * 0.035 * clamp01(np);
+  notif.material.opacity = clamp01(seg(t, 1.45, 1.62));
+
+  // kata melayang pop berurutan + drift parallax halus
+  for (const m of words) {
+    const p = backOut(seg(t, m.userData.at, m.userData.at + 0.5), 1.7);
+    m.scale.setScalar(Math.max(0.001, p));
+    const exit = seg(t, m.userData.at + 1.2, m.userData.at + 1.65);
+    m.material.opacity = clamp01(seg(t, m.userData.at, m.userData.at + 0.18)) * (1 - exit);
+    m.scale.multiplyScalar(1 - 0.25 * exit);
+    m.position.x = m.userData.x - 0.35 * exit;
+    m.position.y = m.userData.y + Math.sin(t * 1.6 + m.userData.x) * 0.045 + 0.3 * exit;
+  }
+
+  // tombol Follow: denyut, lalu membelah membuka (power3.inOut)
+  const split = power3InOut(seg(t, 5.95, 6.75));
+  const pulse = 1 + 0.025 * Math.sin(t * 7.2) * (1 - split) * seg(t, 4.6, 5.2);
+  for (const half of [followL, followR]) {
+    const s = half.userData.side;
+    half.position.x = BTN.x + s * (0.97 + split * 1.75);
+    half.position.y = BTN.y + split * 0.12;
+    half.rotation.y = -s * split * 0.85;
+    half.scale.setScalar(pulse);
+  }
+  blueGlow.intensity = 46 + 34 * split + 10 * Math.sin(t * 7.2) * (1 - split);
+
+  // polaroid: pulse + flash shutter di ketukan
+  for (const grp of polaroids) {
+    const dt = t - grp.userData.at;
+    const pulseP = dt > -0.06 ? Math.exp(-Math.max(0, dt) * 7) : 0;
+    grp.scale.setScalar(1 + 0.055 * pulseP);
+    grp.userData.flash.material.opacity = dt >= 0 ? 0.5 * Math.exp(-dt * 11) : 0;
+  }
+
+  renderer.render(scene, camera);
+}
+
+let preview = true;
+window.__dolly = {
+  duration: DURATION, fps: FPS,
+  seek(t) { preview = false; renderAt(t); },
+  getCameraEnd() {
+    const p = posCurve.getPointAt(1), l = lookCurve.getPointAt(1);
+    return { position: p.toArray().map(v => +v.toFixed(3)),
+             target: l.toArray().map(v => +v.toFixed(3)) };
+  },
+};
+window.seek = window.__dolly.seek;
+window.addEventListener('hf-seek', e => { preview = false; renderAt(e.detail?.t ?? 0); });
+renderAt(0);
+window.__ready = true;
+// preview manual saja; capture selalu lewat seek(t)
+(function loop(ts) {
+  if (preview) renderAt(((ts || 0) / 1000) % DURATION);
+  requestAnimationFrame(loop);
+})(0);
+</script>
+</body>
+</html>

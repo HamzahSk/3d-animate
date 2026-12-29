@@ -2,12 +2,12 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>MoviRo Morph Promo 30s — Three.js Portrait 9:16</title>
+<title>MoviRo Morph Promo 30s — Multi-Layer 3D Depth & Bloom</title>
 <style>
   html, body {
     margin: 0;
     padding: 0;
-    background: #05070f;
+    background: #04060d;
     overflow: hidden;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
@@ -15,7 +15,7 @@
     position: relative;
     width: 1080px;
     height: 1920px;
-    background: #05070f;
+    background: #04060d;
   }
   canvas { display: block; }
   #hud {
@@ -27,12 +27,12 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse at 30% 34%, rgba(255, 178, 96, 0.13) 0%, transparent 48%, rgba(3, 5, 12, 0.62) 100%);
+    background: radial-gradient(ellipse at 28% 32%, rgba(255, 176, 92, 0.12) 0%, transparent 50%, rgba(2, 4, 10, 0.64) 100%);
   }
   #fade {
     position: absolute;
     inset: 0;
-    background: #05070f;
+    background: #04060d;
     pointer-events: none;
     opacity: 1;
   }
@@ -40,7 +40,8 @@
 <script type="importmap">
 {
   "imports": {
-    "three": "./node_modules/three/build/three.module.js"
+    "three": "./node_modules/three/build/three.module.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
   }
 }
 </script>
@@ -53,12 +54,17 @@
 </div>
 <script type="module">
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 /* ============================================================================
-   MoviRo Morph Promo — 30s Portrait (1080x1920, 122 BPM grid)
-   - Strict layer rule: unrevealed scenes visible = false, max 2 active.
-   - True 3D morph transitions + procedural textures + night desk lighting.
-   - TikTok safe zone: top 150px, bottom 400px, right 140px clear.
+   MoviRo Morph Promo v2 — Multi-Layer 3D Objects, Textures, Bloom & AE Easing
+   - Separated 3D objects across Near / Mid / Far Z-depth layers
+   - Procedural wood/fur/paper textures with bump maps
+   - UnrealBloomPass soft glow + warm off-frame bedside light
+   - Strict visibility: unrevealed scenes visible = false
    ============================================================================ */
 
 const DURATION = 30;
@@ -86,16 +92,15 @@ function cubicBezier(x1, y1, x2, y2) {
   };
 }
 
-const easeMain = cubicBezier(0.85, 0, 0.15, 1);
-const easeIn = cubicBezier(0.16, 1, 0.3, 1);
+const easeAE = cubicBezier(0.85, 0, 0.15, 1);     // AE main curve
+const easeIn = cubicBezier(0.16, 1, 0.3, 1);      // crisp element entrance
 const easeOutBack = x => {
-  const c = 0.42;
+  const c = 0.38;
   x = clamp01(x);
   const u = x - 1;
   return 1 + (c + 1) * u * u * u + c * u * u;
 };
 
-/* ---------- Asset loading ---------- */
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -110,7 +115,7 @@ const [iconImg, splashCatImg] = await Promise.all([
   loadImage('./assets/splash-cat.png'),
 ]);
 
-/* ---------- Renderer & Scene ---------- */
+/* ---------- Renderer, Composer & Bloom ---------- */
 const stage = document.getElementById('stage');
 const hudCanvas = document.getElementById('hud');
 const hud = hudCanvas.getContext('2d');
@@ -123,47 +128,52 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.06;
 stage.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x05070f);
-scene.fog = new THREE.Fog(0x091124, 16, 42);
+scene.background = new THREE.Color(0x04060d);
+scene.fog = new THREE.FogExp2(0x070d1c, 0.032);
 
-const camera = new THREE.PerspectiveCamera(46, 1080 / 1920, 0.05, 120);
+const camera = new THREE.PerspectiveCamera(45, 1080 / 1920, 0.05, 120);
 
-/* Night Lighting: off-frame warm bedside lamp (2700K) from top-left,
-   cool night fill from right, teal rim light, dynamic phone screen glow */
-scene.add(new THREE.HemisphereLight(0x28385c, 0x070910, 0.52));
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1080, 1920), 0.36, 0.65, 0.74);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 
-const lampKey = new THREE.DirectionalLight(0xffb46b, 3.0);
+/* ---------- Night Lighting ---------- */
+scene.add(new THREE.HemisphereLight(0x2a3b60, 0x06080f, 0.56));
+
+const lampKey = new THREE.DirectionalLight(0xffb46b, 3.1);
 lampKey.position.set(-7.5, 11.5, 8.5);
 lampKey.castShadow = true;
 lampKey.shadow.mapSize.set(2048, 2048);
-lampKey.shadow.camera.left = -8;
-lampKey.shadow.camera.right = 8;
-lampKey.shadow.camera.top = 10;
-lampKey.shadow.camera.bottom = -8;
+lampKey.shadow.camera.left = -9;
+lampKey.shadow.camera.right = 9;
+lampKey.shadow.camera.top = 11;
+lampKey.shadow.camera.bottom = -9;
 lampKey.shadow.bias = -0.0005;
 scene.add(lampKey);
 
-const warmGlow = new THREE.PointLight(0xff9f48, 85, 28, 1.9);
+const warmGlow = new THREE.PointLight(0xff9f48, 90, 30, 1.85);
 warmGlow.position.set(-6.5, 4.8, 5.2);
 scene.add(warmGlow);
 
-const nightFill = new THREE.DirectionalLight(0x4b6ba8, 0.36);
+const nightFill = new THREE.DirectionalLight(0x4b6ba8, 0.38);
 nightFill.position.set(8, 3, 6);
 scene.add(nightFill);
 
-const tealRim = new THREE.PointLight(0x2dd4bf, 12, 22, 1.8);
-tealRim.position.set(3.2, 2.2, 6.2);
+const tealRim = new THREE.PointLight(0x2dd4bf, 14, 24, 1.7);
+tealRim.position.set(3.4, 2.2, 6.5);
 scene.add(tealRim);
 
 const screenGlow = new THREE.PointLight(0xbbe6da, 0, 11, 1.8);
 screenGlow.position.set(1.1, 0.5, 1.5);
 scene.add(screenGlow);
 
-/* ---------- Procedural Texture Helpers ---------- */
+/* ---------- Helpers & Procedural Textures ---------- */
 function roundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -175,52 +185,91 @@ function roundRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function makeWoodTexture() {
+function makeWoodTextures() {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 1024;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#4e3322';
+  ctx.fillStyle = '#4c3120';
   ctx.fillRect(0, 0, 1024, 1024);
+
+  const b = document.createElement('canvas');
+  b.width = 1024; b.height = 1024;
+  const bCtx = b.getContext('2d');
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, 1024, 1024);
+
   for (let y = 0; y < 1024; y += 3) {
-    const n = Math.sin(y * 0.045) * 10 + (hash(y) - 0.5) * 12;
-    ctx.fillStyle = `rgba(${56 + n}, ${35 + n * 0.6}, ${22 + n * 0.4}, 0.35)`;
+    const n = Math.sin(y * 0.045) * 11 + (hash(y) - 0.5) * 14;
+    ctx.fillStyle = `rgba(${54 + n}, ${34 + n * 0.6}, ${21 + n * 0.4}, 0.38)`;
     ctx.fillRect(0, y, 1024, 3);
+    const bv = Math.max(0, Math.min(255, 128 + n * 2.5));
+    bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.fillRect(0, y, 1024, 3);
   }
-  for (let i = 0; i < 40; i++) {
-    ctx.strokeStyle = `rgba(30, 18, 10, ${0.12 + hash(i) * 0.14})`;
-    ctx.lineWidth = 1 + hash(i + 9) * 2.5;
+  for (let i = 0; i < 48; i++) {
+    ctx.strokeStyle = `rgba(26, 15, 8, ${0.14 + hash(i) * 0.16})`;
+    ctx.lineWidth = 1 + hash(i + 9) * 2.6;
     ctx.beginPath();
     const y0 = hash(i + 20) * 1024;
     ctx.moveTo(0, y0);
-    ctx.bezierCurveTo(340, y0 + (hash(i + 30) - 0.5) * 36, 680, y0 + (hash(i + 40) - 0.5) * 36, 1024, y0);
+    ctx.bezierCurveTo(340, y0 + (hash(i + 30) - 0.5) * 38, 680, y0 + (hash(i + 40) - 0.5) * 38, 1024, y0);
     ctx.stroke();
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bump = new THREE.CanvasTexture(b);
+  return { map, bump };
 }
 
-function makeTabbyTexture() {
+function makeTabbyTextures() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#151821';
+  ctx.fillStyle = '#151923';
   ctx.fillRect(0, 0, 512, 512);
+
+  const b = document.createElement('canvas');
+  b.width = 512; b.height = 512;
+  const bCtx = b.getContext('2d');
+  bCtx.fillStyle = '#7a7a7a';
+  bCtx.fillRect(0, 0, 512, 512);
+
   for (let i = 0; i < 18; i++) {
     const y = i * 29;
-    ctx.fillStyle = 'rgba(7, 8, 13, 0.55)';
+    ctx.fillStyle = 'rgba(7, 8, 13, 0.58)';
     ctx.beginPath();
     ctx.ellipse(256, y, 260, 10 + hash(i) * 5, 0.08, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 1400; i++) {
+  for (let i = 0; i < 2400; i++) {
     const x = hash(i * 3) * 512;
     const y = hash(i * 3 + 1) * 512;
-    ctx.fillStyle = hash(i * 3 + 2) > 0.5 ? 'rgba(42,48,66,0.22)' : 'rgba(5,6,10,0.3)';
-    ctx.fillRect(x, y, 2, 5);
+    const light = hash(i * 3 + 2) > 0.5;
+    ctx.fillStyle = light ? 'rgba(46,53,74,0.24)' : 'rgba(5,6,10,0.34)';
+    ctx.fillRect(x, y, 2, 6);
+    bCtx.fillStyle = light ? 'rgba(210,210,210,0.45)' : 'rgba(55,55,55,0.45)';
+    bCtx.fillRect(x, y, 2, 6);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const bump = new THREE.CanvasTexture(b);
+  return { map, bump };
+}
+
+function makePaperGrainBump() {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 3500; i++) {
+    const v = 105 + Math.floor(hash(i) * 46);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(hash(i + 7) * 256, hash(i + 13) * 256, 2, 2);
   }
   const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
   return tex;
 }
 
@@ -229,17 +278,39 @@ function makeContactShadowTex() {
   c.width = 256; c.height = 256;
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(128, 128, 10, 128, 128, 124);
-  g.addColorStop(0, 'rgba(0, 0, 0, 0.78)');
-  g.addColorStop(0.55, 'rgba(0, 0, 0, 0.35)');
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.82)');
+  g.addColorStop(0.55, 'rgba(0, 0, 0, 0.36)');
   g.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
   return new THREE.CanvasTexture(c);
 }
 
+function makeGlowTex(rgbStr) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 124);
+  g.addColorStop(0, `rgba(${rgbStr}, 0.85)`);
+  g.addColorStop(0.45, `rgba(${rgbStr}, 0.25)`);
+  g.addColorStop(1, `rgba(${rgbStr}, 0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const woodTex = makeWoodTextures();
+const tabbyTex = makeTabbyTextures();
+const paperBump = makePaperGrainBump();
+const shadowTex = makeContactShadowTex();
+const tealGlowTex = makeGlowTex('45, 212, 191');
+const warmGlowTex = makeGlowTex('255, 176, 92');
+
 function drawAbstractPoster(ctx, x, y, w, h, seed, title, sub) {
   ctx.save();
-  roundRectPath(ctx, x, y, w, h, 14);
+  roundRectPath(ctx, x, y, w, h, 18);
   ctx.clip();
   const palettes = [
     ['#0f293a', '#0a6b52', '#2dd4bf'],
@@ -257,9 +328,8 @@ function drawAbstractPoster(ctx, x, y, w, h, seed, title, sub) {
   ctx.fillStyle = g;
   ctx.fillRect(x, y, w, h);
 
-  // Abstract geometric art
   ctx.fillStyle = pal[2];
-  ctx.globalAlpha = 0.28;
+  ctx.globalAlpha = 0.30;
   ctx.beginPath();
   ctx.arc(x + w * (0.3 + 0.4 * hash(seed)), y + h * 0.34, w * 0.34, 0, Math.PI * 2);
   ctx.fill();
@@ -274,7 +344,12 @@ function drawAbstractPoster(ctx, x, y, w, h, seed, title, sub) {
   ctx.fill();
   ctx.globalAlpha = 1;
 
-  // Bottom scrim for readable title
+  // Subtle paper grain overlay
+  for (let i = 0; i < 180; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${hash(i + seed * 9) * 0.04})`;
+    ctx.fillRect(x + hash(i * 2) * w, y + hash(i * 2 + 1) * h, 2, 2);
+  }
+
   const sg = ctx.createLinearGradient(x, y + h * 0.52, x, y + h);
   sg.addColorStop(0, 'rgba(8,14,23,0)');
   sg.addColorStop(1, 'rgba(8,14,23,0.92)');
@@ -283,91 +358,131 @@ function drawAbstractPoster(ctx, x, y, w, h, seed, title, sub) {
 
   if (title) {
     ctx.fillStyle = '#f1f5fa';
-    ctx.font = `700 ${Math.round(w * 0.11)}px Inter, sans-serif`;
-    ctx.fillText(title, x + 12, y + h - 24);
+    ctx.font = `800 ${Math.round(w * 0.115)}px Inter, sans-serif`;
+    ctx.fillText(title, x + 16, y + h - 34);
   }
   if (sub) {
     ctx.fillStyle = '#a5dbce';
-    ctx.font = `600 ${Math.round(w * 0.08)}px Inter, sans-serif`;
-    ctx.fillText(sub, x + 12, y + h - 9);
+    ctx.font = `600 ${Math.round(w * 0.085)}px Inter, sans-serif`;
+    ctx.fillText(sub, x + 16, y + h - 12);
   }
   ctx.restore();
 }
 
-/* ---------- Morphable 3D Plane Helper ----------
-   Creates a subdivided plane with a morph target that bends/curves
-   or expands smoothly during 3D morph transitions. */
-function makeMorphPlane(w, h, tex, curvedTarget = false) {
-  const geo = new THREE.PlaneGeometry(w, h, 16, 24);
+/* ---------- 3D Card & Morph Mesh Builders ---------- */
+function makeCanvasCard(w, h, cw, ch, drawFn, opts = {}) {
+  const c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  const ctx = c.getContext('2d');
+  if (drawFn) drawFn(ctx, cw, ch);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const depth = opts.depth ?? 0.06;
+  const geo = new THREE.BoxGeometry(w, h, depth, 10, 14, 1);
+  // Subtle morph target on front/all vertices for organic bend during transitions
   const pos = geo.attributes.position;
-  const morphPos = new Float32Array(pos.array.length);
+  const morph = new Float32Array(pos.array.length);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
+    const z = pos.getZ(i);
     const nx = x / (w * 0.5);
     const ny = y / (h * 0.5);
-    if (curvedTarget) {
-      // Morph target: cylindrical/petal wrap + scale pulse
-      morphPos[i * 3] = x * 0.85;
-      morphPos[i * 3 + 1] = y * 0.85;
-      morphPos[i * 3 + 2] = -0.55 * (1 - nx * nx) + 0.2 * (1 - ny * ny);
-    } else {
-      morphPos[i * 3] = x * 1.12;
-      morphPos[i * 3 + 1] = y * 0.65;
-      morphPos[i * 3 + 2] = 0.25 * Math.cos(nx * Math.PI * 0.5);
-    }
+    morph[i * 3] = x * 0.88;
+    morph[i * 3 + 1] = y * 0.88;
+    morph[i * 3 + 2] = z - 0.35 * (1 - nx * nx) + 0.15 * (1 - ny * ny);
   }
-  geo.morphAttributes.position = [new THREE.BufferAttribute(morphPos, 3)];
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    roughness: 0.42,
-    metalness: 0.04,
-    emissive: new THREE.Color(0x0b1614),
-    emissiveMap: tex,
-    emissiveIntensity: 0.42,
-    transparent: true,
+  geo.morphAttributes.position = [new THREE.BufferAttribute(morph, 3)];
+
+  const sideMat = new THREE.MeshStandardMaterial({
+    color: opts.sideColor ?? 0x162436,
+    roughness: 0.4,
+    metalness: 0.25,
   });
-  const mesh = new THREE.Mesh(geo, mat);
+  const frontMat = new THREE.MeshStandardMaterial({
+    map: tex,
+    bumpMap: paperBump,
+    bumpScale: opts.bumpScale ?? 0.004,
+    roughness: opts.roughness ?? 0.42,
+    metalness: 0.05,
+    emissive: new THREE.Color(opts.emissive ?? 0x0b1614),
+    emissiveMap: tex,
+    emissiveIntensity: opts.emissiveIntensity ?? 0.38,
+    transparent: opts.transparent ?? false,
+    opacity: opts.opacity ?? 1,
+  });
+  const mesh = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, frontMat, sideMat]);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  mesh.userData = { canvas: c, ctx, tex, frontMat };
   return mesh;
 }
 
 /* ============================================================================
-   SCENE 1 & 2: Night Desk, Stylized Black Tabby Cat (larger than phone), Phone
+   FAR LAYER: Atmospheric Night Bokeh & Glow Particles (Depth Parallax)
+   ============================================================================ */
+const farGroup = new THREE.Group();
+scene.add(farGroup);
+const bokehList = [];
+for (let i = 0; i < 22; i++) {
+  const isWarm = i % 3 === 0;
+  const size = 0.6 + hash(i + 5) * 1.4;
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(size, size),
+    new THREE.MeshBasicMaterial({
+      map: isWarm ? warmGlowTex : tealGlowTex,
+      transparent: true,
+      opacity: 0.14 + hash(i + 17) * 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  m.position.set(
+    (hash(i * 3) - 0.5) * 11,
+    (hash(i * 3 + 1) - 0.5) * 15,
+    -2.2 - hash(i * 3 + 2) * 3.5
+  );
+  farGroup.add(m);
+  bokehList.push({ mesh: m, baseY: m.position.y, speed: 0.4 + hash(i + 99) * 0.6, phase: hash(i + 41) * Math.PI * 2 });
+}
+
+/* ============================================================================
+   SCENE 1 & 2: Night Desk, Stylized Black Tabby Cat, Phone (OFF -> ON)
    ============================================================================ */
 const deskGroup = new THREE.Group();
 scene.add(deskGroup);
 
-const woodTex = makeWoodTexture();
-const shadowTex = makeContactShadowTex();
-const tabbyTex = makeTabbyTexture();
-
-// Wide wooden desk
-const deskGeo = new THREE.BoxGeometry(18, 0.45, 11);
-const deskMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.68, metalness: 0.05 });
-const desk = new THREE.Mesh(deskGeo, deskMat);
-desk.position.set(0, -0.225, 0);
+const desk = new THREE.Mesh(
+  new THREE.BoxGeometry(19, 0.48, 12),
+  new THREE.MeshStandardMaterial({
+    map: woodTex.map,
+    bumpMap: woodTex.bump,
+    bumpScale: 0.018,
+    roughness: 0.66,
+    metalness: 0.05,
+  })
+);
+desk.position.set(0, -0.24, 0);
 desk.receiveShadow = true;
 deskGroup.add(desk);
 
-// Dark matte wall behind desk
 const wall = new THREE.Mesh(
-  new THREE.PlaneGeometry(24, 14),
-  new THREE.MeshStandardMaterial({ color: 0x0b111e, roughness: 0.92 })
+  new THREE.PlaneGeometry(26, 15),
+  new THREE.MeshStandardMaterial({ color: 0x090f1c, roughness: 0.94 })
 );
-wall.position.set(0, 6.2, -5.2);
+wall.position.set(0, 6.4, -5.4);
 wall.receiveShadow = true;
 deskGroup.add(wall);
 
-// Stylized Black Tabby Cat (1.7x phone length, sitting on left-center)
+// Cat (1.7x phone length)
 const catGroup = new THREE.Group();
 catGroup.position.set(-1.35, 0, -0.45);
 catGroup.rotation.y = 0.38;
 deskGroup.add(catGroup);
 
 const catShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(3.2, 2.8),
+  new THREE.PlaneGeometry(3.3, 2.9),
   new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.88, depthWrite: false })
 );
 catShadow.rotation.x = -Math.PI / 2;
@@ -375,11 +490,13 @@ catShadow.position.set(0.18, 0.012, 0.15);
 catGroup.add(catShadow);
 
 const furMat = new THREE.MeshStandardMaterial({
-  map: tabbyTex,
-  roughness: 0.82,
-  metalness: 0.04,
+  map: tabbyTex.map,
+  bumpMap: tabbyTex.bump,
+  bumpScale: 0.016,
+  roughness: 0.80,
+  metalness: 0.05,
 });
-const pinkMat = new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.65 });
+const pinkMat = new THREE.MeshStandardMaterial({ color: 0xd98a92, roughness: 0.62 });
 
 const body = new THREE.Mesh(new THREE.SphereGeometry(0.88, 32, 24), furMat);
 body.scale.set(0.95, 1.18, 1.12);
@@ -402,31 +519,30 @@ head.scale.set(1.06, 0.95, 0.98);
 head.castShadow = true;
 headGroup.add(head);
 
-// Ears + pink inner ear
+const ears = [];
 for (const s of [-1, 1]) {
+  const earG = new THREE.Group();
+  earG.position.set(s * 0.34, 0.48, -0.02);
+  earG.rotation.z = -s * 0.28;
   const ear = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 16), furMat);
-  ear.position.set(s * 0.34, 0.48, -0.02);
-  ear.rotation.z = -s * 0.28;
   ear.castShadow = true;
-  headGroup.add(ear);
-
-  const innerEar = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 12), pinkMat);
-  innerEar.position.set(s * 0.34, 0.45, 0.07);
-  innerEar.rotation.z = -s * 0.28;
-  headGroup.add(innerEar);
+  const inner = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 12), pinkMat);
+  inner.position.set(0, -0.03, 0.09);
+  earG.add(ear, inner);
+  headGroup.add(earG);
+  ears.push(earG);
 }
 
-// Heterochromia glossy eyes (orange left, teal right)
 const eyeL = new THREE.Mesh(
   new THREE.SphereGeometry(0.085, 16, 16),
-  new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x552a00, roughness: 0.12, metalness: 0.1 })
+  new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x663300, roughness: 0.1, metalness: 0.1 })
 );
 eyeL.position.set(-0.21, 0.06, 0.50);
 headGroup.add(eyeL);
 
 const eyeR = new THREE.Mesh(
   new THREE.SphereGeometry(0.085, 16, 16),
-  new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0a4a42, roughness: 0.12, metalness: 0.1 })
+  new THREE.MeshStandardMaterial({ color: 0x2dd4bf, emissive: 0x0c544b, roughness: 0.1, metalness: 0.1 })
 );
 eyeR.position.set(0.21, 0.06, 0.50);
 headGroup.add(eyeR);
@@ -435,7 +551,6 @@ const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 12), pinkMat);
 nose.position.set(0, -0.08, 0.55);
 headGroup.add(nose);
 
-// Grooming / tapping right paw
 const pawGroup = new THREE.Group();
 pawGroup.position.set(0.45, 0.55, 0.65);
 catGroup.add(pawGroup);
@@ -445,7 +560,6 @@ pawArm.rotation.x = 0.55;
 pawArm.castShadow = true;
 pawGroup.add(pawArm);
 
-// Tail
 const tailCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(0, 0.28, -0.78),
   new THREE.Vector3(-0.48, 0.20, -1.05),
@@ -456,14 +570,14 @@ const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 24, 0.11, 12, fals
 tail.castShadow = true;
 catGroup.add(tail);
 
-// Phone on Desk (smaller than cat: 1.05 x 2.15)
+// Phone on Desk
 const phoneGroup = new THREE.Group();
 phoneGroup.position.set(1.05, 0.06, 0.55);
 phoneGroup.rotation.y = -0.22;
 deskGroup.add(phoneGroup);
 
 const phoneShadow = new THREE.Mesh(
-  new THREE.PlaneGeometry(1.45, 2.55),
+  new THREE.PlaneGeometry(1.48, 2.58),
   new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.9, depthWrite: false })
 );
 phoneShadow.rotation.x = -Math.PI / 2;
@@ -472,16 +586,14 @@ phoneGroup.add(phoneShadow);
 
 const phoneBody = new THREE.Mesh(
   new THREE.BoxGeometry(1.08, 0.09, 2.22),
-  new THREE.MeshStandardMaterial({ color: 0x1b2230, metalness: 0.78, roughness: 0.32 })
+  new THREE.MeshStandardMaterial({ color: 0x1a2130, metalness: 0.82, roughness: 0.28 })
 );
 phoneBody.castShadow = true;
 phoneBody.receiveShadow = true;
 phoneGroup.add(phoneBody);
 
-// Phone Screen Canvas (OFF -> Lockscreen + MoviRo Notification)
 const phoneScreenCanvas = document.createElement('canvas');
-phoneScreenCanvas.width = 540;
-phoneScreenCanvas.height = 1120;
+phoneScreenCanvas.width = 540; phoneScreenCanvas.height = 1120;
 const pCtx = phoneScreenCanvas.getContext('2d');
 const phoneScreenTex = new THREE.CanvasTexture(phoneScreenCanvas);
 phoneScreenTex.colorSpace = THREE.SRGBColorSpace;
@@ -490,7 +602,7 @@ const phoneScreen = new THREE.Mesh(
   new THREE.PlaneGeometry(0.98, 2.08),
   new THREE.MeshStandardMaterial({
     map: phoneScreenTex,
-    roughness: 0.15,
+    roughness: 0.12,
     metalness: 0.08,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: phoneScreenTex,
@@ -502,7 +614,7 @@ phoneScreen.position.y = 0.047;
 phoneGroup.add(phoneScreen);
 
 function drawPhoneScreen(wakeAmt, notifPop) {
-  pCtx.fillStyle = '#05070c';
+  pCtx.fillStyle = '#04060b';
   pCtx.fillRect(0, 0, 540, 1120);
 
   if (wakeAmt > 0.01) {
@@ -515,13 +627,11 @@ function drawPhoneScreen(wakeAmt, notifPop) {
     pCtx.fillStyle = bg;
     pCtx.fillRect(0, 0, 540, 1120);
 
-    // Punch-hole camera
     pCtx.fillStyle = '#030508';
     pCtx.beginPath();
     pCtx.arc(270, 32, 11, 0, Math.PI * 2);
     pCtx.fill();
 
-    // Clock
     pCtx.fillStyle = '#f1f5fa';
     pCtx.textAlign = 'center';
     pCtx.font = '800 108px Inter, sans-serif';
@@ -530,7 +640,6 @@ function drawPhoneScreen(wakeAmt, notifPop) {
     pCtx.font = '600 26px Inter, sans-serif';
     pCtx.fillText('Selasa, 29 Desember', 270, 278);
 
-    // Notification card pop-in
     if (notifPop > 0.01) {
       const ny = lerp(420, 360, notifPop);
       pCtx.save();
@@ -539,7 +648,6 @@ function drawPhoneScreen(wakeAmt, notifPop) {
       roundRectPath(pCtx, 34, ny, 472, 152, 26);
       pCtx.fill();
 
-      // MoviRo Icon
       pCtx.drawImage(iconImg, 54, ny + 32, 84, 84);
       pCtx.textAlign = 'left';
       pCtx.fillStyle = '#0a6b52';
@@ -556,7 +664,6 @@ function drawPhoneScreen(wakeAmt, notifPop) {
     pCtx.restore();
   }
 
-  // Bezel border
   pCtx.strokeStyle = '#070a10';
   pCtx.lineWidth = 14;
   roundRectPath(pCtx, 7, 7, 526, 1106, 46);
@@ -565,498 +672,404 @@ function drawPhoneScreen(wakeAmt, notifPop) {
 }
 
 /* ============================================================================
-   UI LAYER SCENES (Scenes 3–11) — Strict visibility & 3D Morph Transitions
+   SEPARATED 3D UI OBJECTS (Near / Mid / Far Depth Layers)
    ============================================================================ */
-const PW = 5.2, PH = 9.2;
-// Safe-zone shifted slightly left-up so bottom 400px & right 140px stay clean for TikTok
-const PANEL_X = -0.32, PANEL_Y = 0.15;
+const PX = -0.25, PY = 0.08;
 
-/* --- Scene 3 & 4: Beranda (Light Mint Layout from Freepi-Agent) --- */
+/* --- SCENE 3 & 4: Beranda (Separated 3D Objects!) --- */
 const homeGroup = new THREE.Group();
 homeGroup.visible = false;
 scene.add(homeGroup);
 
-const homeCanvas = document.createElement('canvas');
-homeCanvas.width = 720; homeCanvas.height = 1280;
-const hCtx = homeCanvas.getContext('2d');
-const homeTex = new THREE.CanvasTexture(homeCanvas);
-homeTex.colorSpace = THREE.SRGBColorSpace;
-const homeMesh = makeMorphPlane(PW, PH, homeTex, true);
-homeMesh.position.set(PANEL_X, PANEL_Y, 0);
-homeGroup.add(homeMesh);
+// Mid-back Light Mint base slab (z = -0.35)
+const homeBase = makeCanvasCard(4.9, 8.6, 512, 896, (ctx, w, h) => {
+  ctx.fillStyle = '#eaf3ec';
+  roundRectPath(ctx, 0, 0, w, h, 38);
+  ctx.fill();
+}, { depth: 0.08, sideColor: 0x1e3830, emissiveIntensity: 0.25 });
+homeBase.position.set(PX, PY, -0.35);
+homeGroup.add(homeBase);
 
-function drawBeranda(scrollPx, searchPulse, miniPlayerAmt, miniTitle) {
-  hCtx.fillStyle = '#f3f8f3';
-  hCtx.fillRect(0, 0, 720, 1280);
+// Floating Header Pill (z = +0.35)
+const headerPill = makeCanvasCard(4.4, 0.72, 640, 104, (ctx, w, h) => {
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 50);
+  ctx.fill();
+  ctx.drawImage(iconImg, 22, 18, 68, 68);
+  ctx.fillStyle = '#18231d';
+  ctx.font = '800 38px Inter, sans-serif';
+  ctx.fillText('MoviRo', 106, 66);
+  ctx.fillStyle = '#e7f0e8';
+  roundRectPath(ctx, 490, 22, 110, 60, 30);
+  ctx.fill();
+  ctx.fillStyle = '#0a6b52';
+  ctx.font = '700 26px Inter, sans-serif';
+  ctx.fillText('MUL', 516, 61);
+}, { depth: 0.07, sideColor: 0xc3ecd7, emissiveIntensity: 0.35 });
+headerPill.position.set(PX, PY + 3.45, 0.35);
+homeGroup.add(headerPill);
 
-  hCtx.save();
-  hCtx.translate(0, -scrollPx);
+// Separate Glowing Green Search Button (z = +0.58) -> detaches & morphs into Search Bar!
+const searchBtnCard = makeCanvasCard(0.68, 0.68, 128, 128, (ctx) => {
+  ctx.fillStyle = '#0a6b52';
+  roundRectPath(ctx, 6, 6, 116, 116, 58);
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(58, 58, 18, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(72, 72);
+  ctx.lineTo(88, 88);
+  ctx.stroke();
+}, { depth: 0.09, sideColor: 0x2dd4bf, emissive: 0x16a388, emissiveIntensity: 0.65 });
+searchBtnCard.position.set(PX + 1.85, PY + 3.45, 0.58);
+homeGroup.add(searchBtnCard);
 
-  // Header pill
-  hCtx.fillStyle = '#ffffff';
-  roundRectPath(hCtx, 28, 36, 664, 78, 39);
-  hCtx.fill();
-  hCtx.drawImage(iconImg, 44, 51, 48, 48);
-  hCtx.fillStyle = '#18231d';
-  hCtx.font = '800 30px Inter, sans-serif';
-  hCtx.fillText('MoviRo', 104, 86);
+// 4 Separate Source Chips (z = +0.30..+0.45)
+const sourceLabels = ['✓ Sumber A', 'Sumber B', 'Sumber C', 'Sumber D'];
+const sourceChips = sourceLabels.map((lbl, i) => {
+  const active = i === 0;
+  const chip = makeCanvasCard(1.06, 0.38, 190, 68, (ctx, w, h) => {
+    ctx.fillStyle = active ? '#0a6b52' : '#ffffff';
+    roundRectPath(ctx, 2, 2, w - 4, h - 4, 32);
+    ctx.fill();
+    ctx.fillStyle = active ? '#ffffff' : '#18231d';
+    ctx.font = '700 26px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, w / 2, 43);
+  }, { depth: 0.06, sideColor: active ? 0x2dd4bf : 0xc3ecd7, emissiveIntensity: active ? 0.5 : 0.28 });
+  chip.position.set(PX - 1.68 + i * 1.12, PY + 2.74, 0.32 + (i % 2) * 0.08);
+  homeGroup.add(chip);
+  return chip;
+});
 
-  // Language chip MUL
-  hCtx.fillStyle = '#e7f0e8';
-  roundRectPath(hCtx, 510, 52, 80, 44, 22);
-  hCtx.fill();
-  hCtx.fillStyle = '#0a6b52';
-  hCtx.font = '700 20px Inter, sans-serif';
-  hCtx.fillText('MUL', 528, 81);
+// Separate Floating Hero Card (z = +0.45) + Separate "Lihat detail" Pill (z = +0.72)
+const heroCard = makeCanvasCard(4.35, 2.35, 680, 368, (ctx, w, h) => {
+  drawAbstractPoster(ctx, 0, 0, w, h, 0, '', '');
+  ctx.fillStyle = 'rgba(10, 107, 82, 0.94)';
+  roundRectPath(ctx, 26, 26, 210, 42, 21);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 20px Inter, sans-serif';
+  ctx.fillText('PILIHAN UTAMA', 46, 54);
+  ctx.font = '800 44px Inter, sans-serif';
+  ctx.fillText('Senja di Kota', 26, 274);
+  ctx.fillStyle = '#c3ecd7';
+  ctx.font = '600 24px Inter, sans-serif';
+  ctx.fillText('Drama • Misteri • 2026', 26, 314);
+}, { depth: 0.09, sideColor: 0x0a6b52, emissiveIntensity: 0.42 });
+heroCard.position.set(PX, PY + 1.22, 0.45);
+homeGroup.add(heroCard);
 
-  // Green search button (morphs/pulses before Search scene)
-  const sp = 1 + searchPulse * 0.14;
-  hCtx.save();
-  hCtx.translate(642, 75);
-  hCtx.scale(sp, sp);
-  hCtx.fillStyle = '#0a6b52';
-  hCtx.beginPath();
-  hCtx.arc(0, 0, 26, 0, Math.PI * 2);
-  hCtx.fill();
-  hCtx.strokeStyle = '#ffffff';
-  hCtx.lineWidth = 3.5;
-  hCtx.beginPath();
-  hCtx.arc(-3, -3, 9, 0, Math.PI * 2);
-  hCtx.stroke();
-  hCtx.beginPath();
-  hCtx.moveTo(4, 4);
-  hCtx.lineTo(11, 11);
-  hCtx.stroke();
-  hCtx.restore();
+const heroCtaBtn = makeCanvasCard(1.42, 0.42, 240, 72, (ctx, w, h) => {
+  ctx.fillStyle = '#0a6b52';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 34);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 26px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Lihat detail', w / 2, 46);
+}, { depth: 0.07, sideColor: 0x2dd4bf, emissive: 0x16a388, emissiveIntensity: 0.65 });
+heroCtaBtn.position.set(PX - 1.25, PY + 0.36, 0.72);
+homeGroup.add(heroCtaBtn);
 
-  // Source chips
-  const sources = ['✓ Sumber A', 'Sumber B', 'Sumber C', 'Sumber D'];
-  let cx = 28;
-  sources.forEach((s, idx) => {
-    const w = idx === 0 ? 168 : 136;
-    hCtx.fillStyle = idx === 0 ? '#0a6b52' : '#e7f0e8';
-    roundRectPath(hCtx, cx, 134, w, 46, 23);
-    hCtx.fill();
-    hCtx.fillStyle = idx === 0 ? '#ffffff' : '#18231d';
-    hCtx.font = '700 21px Inter, sans-serif';
-    hCtx.fillText(s, cx + 18, 164);
-    cx += w + 12;
-  });
+// Separate Bento Cards: Lanjut menonton (z = +0.28) & Trending (z = +0.42)
+const bentoLeft = makeCanvasCard(2.1, 1.48, 340, 240, (ctx, w, h) => {
+  ctx.fillStyle = '#ffffff';
+  roundRectPath(ctx, 0, 0, w, h, 26);
+  ctx.fill();
+  ctx.fillStyle = '#18231d';
+  ctx.font = '800 26px Inter, sans-serif';
+  ctx.fillText('Lanjut menonton', 20, 42);
+  drawAbstractPoster(ctx, 20, 62, 108, 152, 2, '', '');
+  ctx.fillStyle = '#18231d';
+  ctx.font = '700 22px Inter, sans-serif';
+  ctx.fillText('Jejak Cahaya', 142, 104);
+  ctx.fillStyle = '#45584b';
+  ctx.font = '600 19px Inter, sans-serif';
+  ctx.fillText('11% ditonton', 142, 138);
+  ctx.fillStyle = '#e7f0e8';
+  roundRectPath(ctx, 142, 158, 168, 12, 6);
+  ctx.fill();
+  ctx.fillStyle = '#f59e0b';
+  roundRectPath(ctx, 142, 158, 52, 12, 6);
+  ctx.fill();
+}, { depth: 0.07, sideColor: 0xd5e3d9, emissiveIntensity: 0.25 });
+bentoLeft.position.set(PX - 1.12, PY - 0.92, 0.28);
+homeGroup.add(bentoLeft);
 
-  // Hero card: PILIHAN UTAMA
-  drawAbstractPoster(hCtx, 28, 200, 664, 340, 0, '', '');
-  hCtx.fillStyle = 'rgba(10, 107, 82, 0.92)';
-  roundRectPath(hCtx, 52, 224, 196, 36, 18);
-  hCtx.fill();
-  hCtx.fillStyle = '#ffffff';
-  hCtx.font = '800 18px Inter, sans-serif';
-  hCtx.fillText('PILIHAN UTAMA', 70, 248);
+const bentoRight = makeCanvasCard(2.1, 1.48, 340, 240, (ctx, w, h) => {
+  ctx.fillStyle = '#c3ecd7';
+  roundRectPath(ctx, 0, 0, w, h, 26);
+  ctx.fill();
+  ctx.fillStyle = '#073c2a';
+  ctx.font = '800 26px Inter, sans-serif';
+  ctx.fillText('Trending', 20, 42);
+  drawAbstractPoster(ctx, 20, 62, 140, 152, 1, 'Langit Biru', '★ 8.9');
+  drawAbstractPoster(ctx, 176, 62, 140, 152, 4, 'Gema Malam', '★ 8.6');
+}, { depth: 0.07, sideColor: 0x0a6b52, emissiveIntensity: 0.35 });
+bentoRight.position.set(PX + 1.12, PY - 0.92, 0.42);
+homeGroup.add(bentoRight);
 
-  hCtx.fillStyle = '#ffffff';
-  hCtx.font = '800 36px Inter, sans-serif';
-  hCtx.fillText('Senja di Kota', 52, 430);
-  hCtx.fillStyle = '#c3ecd7';
-  hCtx.font = '500 21px Inter, sans-serif';
-  hCtx.fillText('Drama • Misteri • 2026', 52, 464);
+// 3 Separate Floating Poster Cards at bottom (z = +0.25, +0.40, +0.30)
+const homePosterTitles = ['Awan Perak', 'Lembah Sunyi', 'Komet Utara'];
+const homePosters = homePosterTitles.map((t, i) => {
+  const m = makeCanvasCard(1.36, 1.85, 240, 326, (ctx, w, h) => {
+    drawAbstractPoster(ctx, 0, 0, w, h, i + 1, t, 'Sumber A');
+  }, { depth: 0.07, sideColor: 0x162436, emissiveIntensity: 0.36 });
+  m.position.set(PX - 1.48 + i * 1.48, PY - 2.75, 0.25 + (i === 1 ? 0.16 : 0));
+  homeGroup.add(m);
+  return m;
+});
 
-  hCtx.fillStyle = '#0a6b52';
-  roundRectPath(hCtx, 52, 480, 178, 44, 22);
-  hCtx.fill();
-  hCtx.fillStyle = '#ffffff';
-  hCtx.font = '700 21px Inter, sans-serif';
-  hCtx.fillText('Lihat detail', 78, 509);
-
-  // Category chips
-  const cats = ['Semua', 'Anime', 'Film', 'Drama', 'Dokumenter'];
-  let kx = 28;
-  cats.forEach((cat, i) => {
-    const cw = cat.length * 14 + 38;
-    hCtx.fillStyle = i === 0 ? '#18231d' : '#dfeae1';
-    roundRectPath(hCtx, kx, 562, cw, 42, 21);
-    hCtx.fill();
-    hCtx.fillStyle = i === 0 ? '#ffffff' : '#18231d';
-    hCtx.font = '600 19px Inter, sans-serif';
-    hCtx.fillText(cat, kx + 19, 589);
-    kx += cw + 10;
-  });
-
-  // Bento: Lanjut menonton + Trending
-  hCtx.fillStyle = '#ffffff';
-  roundRectPath(hCtx, 28, 624, 322, 210, 24);
-  hCtx.fill();
-  hCtx.fillStyle = '#18231d';
-  hCtx.font = '800 24px Inter, sans-serif';
-  hCtx.fillText('Lanjut menonton', 48, 666);
-  drawAbstractPoster(hCtx, 48, 684, 108, 128, 2, '', '');
-  hCtx.fillStyle = '#18231d';
-  hCtx.font = '700 21px Inter, sans-serif';
-  hCtx.fillText('Jejak Cahaya', 170, 718);
-  hCtx.fillStyle = '#45584b';
-  hCtx.font = '600 18px Inter, sans-serif';
-  hCtx.fillText('11% ditonton', 170, 748);
-  hCtx.fillStyle = '#e7f0e8';
-  roundRectPath(hCtx, 170, 766, 154, 10, 5);
-  hCtx.fill();
-  hCtx.fillStyle = '#f59e0b';
-  roundRectPath(hCtx, 170, 766, 48, 10, 5);
-  hCtx.fill();
-
-  hCtx.fillStyle = '#c3ecd7';
-  roundRectPath(hCtx, 370, 624, 322, 210, 24);
-  hCtx.fill();
-  hCtx.fillStyle = '#073c2a';
-  hCtx.font = '800 24px Inter, sans-serif';
-  hCtx.fillText('Trending', 392, 666);
-  drawAbstractPoster(hCtx, 392, 684, 130, 128, 1, 'Langit Biru', '★ 8.9');
-  drawAbstractPoster(hCtx, 536, 684, 134, 128, 4, 'Gema Malam', '★ 8.6');
-
-  // Section 3-column posters
-  hCtx.fillStyle = '#18231d';
-  hCtx.font = '800 26px Inter, sans-serif';
-  hCtx.fillText('Rilisan terbaru', 28, 880);
-  hCtx.fillStyle = '#0a6b52';
-  hCtx.font = '700 20px Inter, sans-serif';
-  hCtx.fillText('Lihat semua', 580, 880);
-
-  const titles = ['Awan Perak', 'Lembah Sunyi', 'Komet Utara', 'Batas Waktu', 'Nada Hujan', 'Sisi Lain'];
-  for (let r = 0; r < 2; r++) {
-    for (let c = 0; c < 3; c++) {
-      const idx = r * 3 + c;
-      drawAbstractPoster(hCtx, 28 + c * 226, 904 + r * 310, 212, 288, idx + 1, titles[idx], 'Sumber A');
-    }
-  }
-  hCtx.restore();
-
-  // Floating Bottom Nav Pill
-  hCtx.fillStyle = 'rgba(252, 254, 250, 0.96)';
-  roundRectPath(hCtx, 48, 1170, 624, 82, 41);
-  hCtx.fill();
-  hCtx.strokeStyle = '#d5e3d9';
-  hCtx.lineWidth = 2;
-  hCtx.stroke();
-
+// Floating Bottom Nav Pill (z = +0.78)
+const bottomNavPill = makeCanvasCard(4.2, 0.68, 620, 100, (ctx, w, h) => {
+  ctx.fillStyle = 'rgba(252, 254, 250, 0.97)';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 48);
+  ctx.fill();
   const navs = ['Beranda', 'Favorit', 'Unduhan', 'Pengaturan'];
   navs.forEach((n, i) => {
-    const nx = 126 + i * 156;
+    const nx = 86 + i * 148;
     if (i === 0) {
-      hCtx.fillStyle = '#c3ecd7';
-      roundRectPath(hCtx, nx - 58, 1184, 116, 54, 27);
-      hCtx.fill();
+      ctx.fillStyle = '#c3ecd7';
+      roundRectPath(ctx, nx - 64, 18, 128, 64, 32);
+      ctx.fill();
     }
-    hCtx.textAlign = 'center';
-    hCtx.fillStyle = i === 0 ? '#073c2a' : '#45584b';
-    hCtx.font = i === 0 ? '800 20px Inter, sans-serif' : '600 20px Inter, sans-serif';
-    hCtx.fillText(n, nx, 1218);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = i === 0 ? '#073c2a' : '#45584b';
+    ctx.font = i === 0 ? '800 24px Inter, sans-serif' : '600 23px Inter, sans-serif';
+    ctx.fillText(n, nx, 58);
   });
-  hCtx.textAlign = 'left';
+}, { depth: 0.08, sideColor: 0x0a6b52, emissiveIntensity: 0.32 });
+bottomNavPill.position.set(PX, PY - 3.72, 0.78);
+homeGroup.add(bottomNavPill);
 
-  // Mini Player Popup (Scene 9)
-  if (miniPlayerAmt > 0.01) {
-    hCtx.save();
-    hCtx.globalAlpha = clamp01(miniPlayerAmt);
-    const mw = lerp(680, 340, miniPlayerAmt);
-    const mh = lerp(380, 192, miniPlayerAmt);
-    const mx = lerp(20, 352, miniPlayerAmt);
-    const my = lerp(300, 956, miniPlayerAmt);
-    hCtx.fillStyle = '#0a101b';
-    roundRectPath(hCtx, mx, my, mw, mh, 24);
-    hCtx.fill();
-    drawAbstractPoster(hCtx, mx + 10, my + 10, mw - 20, mh - 58, 0, miniTitle || 'Senja di Kota', '');
-    hCtx.fillStyle = '#e8eff8';
-    hCtx.font = '700 18px Inter, sans-serif';
-    hCtx.fillText('Ep. 9 • Sedang diputar', mx + 16, my + mh - 18);
-    hCtx.fillStyle = '#2dd4bf';
-    hCtx.fillText('⏸  ⛶  ✕', mx + mw - 96, my + mh - 18);
-    hCtx.restore();
-  }
-
-  homeTex.needsUpdate = true;
-}
-
-/* --- Scene 5 & 6: Morph Search Icon -> Search Bar + Staggered Results --- */
+/* --- SCENE 5 & 6: Search Bar Morph + 4 Separated 3D Result Posters --- */
 const searchGroup = new THREE.Group();
 searchGroup.visible = false;
 scene.add(searchGroup);
 
-const searchCanvas = document.createElement('canvas');
-searchCanvas.width = 720; searchCanvas.height = 1280;
-const sCtx = searchCanvas.getContext('2d');
-const searchTex = new THREE.CanvasTexture(searchCanvas);
-searchTex.colorSpace = THREE.SRGBColorSpace;
-const searchMesh = makeMorphPlane(PW, PH, searchTex, false);
-searchMesh.position.set(PANEL_X, PANEL_Y, 0);
-searchGroup.add(searchMesh);
+const searchBack = makeCanvasCard(4.9, 8.6, 512, 896, (ctx, w, h) => {
+  ctx.fillStyle = '#eef5ef';
+  roundRectPath(ctx, 0, 0, w, h, 38);
+  ctx.fill();
+}, { depth: 0.08, sideColor: 0x1e3830, emissiveIntensity: 0.22 });
+searchBack.position.set(PX, PY, -0.45);
+searchGroup.add(searchBack);
 
-function drawSearch(morphBarAmt, queryStr, popProgress) {
-  sCtx.fillStyle = '#f3f8f3';
-  sCtx.fillRect(0, 0, 720, 1280);
+const searchBarCard = makeCanvasCard(4.4, 0.72, 640, 104, null, {
+  depth: 0.09, sideColor: 0x2dd4bf, emissive: 0x0a6b52, emissiveIntensity: 0.45,
+});
+searchBarCard.position.set(PX, PY + 3.25, 0.65);
+searchGroup.add(searchBarCard);
 
-  // Morphing search bar: starts as small green pill on right, expands across top
-  const barW = lerp(64, 664, morphBarAmt);
-  const barX = lerp(628, 28, morphBarAmt);
-  sCtx.fillStyle = morphBarAmt < 0.35 ? '#0a6b52' : '#ffffff';
-  roundRectPath(sCtx, barX, 46, barW, 74, 37);
-  sCtx.fill();
-  sCtx.strokeStyle = '#0a6b52';
-  sCtx.lineWidth = 3;
-  sCtx.stroke();
-
-  if (morphBarAmt > 0.35) {
-    sCtx.fillStyle = '#0a6b52';
-    sCtx.font = '700 22px Inter, sans-serif';
-    sCtx.fillText('🔍', 52, 91);
-    sCtx.fillStyle = '#18231d';
-    sCtx.font = '700 26px Inter, sans-serif';
-    sCtx.fillText(queryStr + (queryStr.length < 13 ? '|' : ''), 98, 92);
+function updateSearchBar(morphAmt, queryStr) {
+  const { ctx, tex, canvas } = searchBarCard.userData;
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = morphAmt < 0.3 ? '#0a6b52' : '#ffffff';
+  roundRectPath(ctx, 4, 4, w - 8, h - 8, 48);
+  ctx.fill();
+  ctx.strokeStyle = '#0a6b52';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  if (morphAmt > 0.25) {
+    ctx.fillStyle = '#0a6b52';
+    ctx.font = '700 28px Inter, sans-serif';
+    ctx.fillText('🔍', 28, 62);
+    ctx.fillStyle = '#18231d';
+    ctx.font = '700 32px Inter, sans-serif';
+    ctx.fillText(queryStr + (queryStr.length < 13 ? '|' : ''), 82, 63);
   }
-
-  // Source filter chip
-  sCtx.fillStyle = '#c3ecd7';
-  roundRectPath(sCtx, 28, 140, 210, 42, 21);
-  sCtx.fill();
-  sCtx.fillStyle = '#073c2a';
-  sCtx.font = '700 20px Inter, sans-serif';
-  sCtx.fillText('Sumber A • 4 hasil', 48, 168);
-
-  // 4 staggered poster results
-  const results = [
-    { t: 'Senja di Kota', s: '9 Ep • 2026', seed: 0 },
-    { t: 'Senja Merah', s: '12 Ep • 2025', seed: 1 },
-    { t: 'Kota Cahaya', s: 'Film • 2024', seed: 3 },
-    { t: 'Di Balik Senja', s: '6 Ep • 2026', seed: 5 },
-  ];
-  results.forEach((item, i) => {
-    const p = clamp01((popProgress - i * 0.16) / 0.35);
-    if (p <= 0.01) return;
-    const sc = easeOutBack(p);
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const cx = 190 + col * 340;
-    const cy = 390 + row * 420;
-    sCtx.save();
-    sCtx.globalAlpha = clamp01(p * 1.4);
-    sCtx.translate(cx, cy);
-    sCtx.scale(sc, sc);
-    drawAbstractPoster(sCtx, -152, -188, 304, 376, item.seed, item.t, item.s);
-    if (i === 0 && popProgress > 0.8) {
-      sCtx.strokeStyle = '#2dd4bf';
-      sCtx.lineWidth = 6;
-      roundRectPath(sCtx, -152, -188, 304, 376, 14);
-      sCtx.stroke();
-    }
-    sCtx.restore();
-  });
-
-  searchTex.needsUpdate = true;
+  tex.needsUpdate = true;
 }
 
-/* --- Scene 7: Detail + Glass Sheet --- */
+const searchSpecs = [
+  { t: 'Senja di Kota', s: '9 Ep • 2026', seed: 0, x: -1.12, y: 1.25, z: 0.65 },
+  { t: 'Senja Merah', s: '12 Ep • 2025', seed: 1, x: 1.12, y: 1.25, z: 0.42 },
+  { t: 'Kota Cahaya', s: 'Film • 2024', seed: 3, x: -1.12, y: -1.55, z: 0.48 },
+  { t: 'Di Balik Senja', s: '6 Ep • 2026', seed: 5, x: 1.12, y: -1.55, z: 0.32 },
+];
+const searchCards = searchSpecs.map((sp, i) => {
+  const m = makeCanvasCard(2.05, 2.55, 340, 424, (ctx, w, h) => {
+    drawAbstractPoster(ctx, 0, 0, w, h, sp.seed, sp.t, sp.s);
+    if (i === 0) {
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 8;
+      roundRectPath(ctx, 4, 4, w - 8, h - 8, 18);
+      ctx.stroke();
+    }
+  }, { depth: 0.08, sideColor: i === 0 ? 0x2dd4bf : 0x162436, emissiveIntensity: i === 0 ? 0.52 : 0.32 });
+  m.position.set(PX + sp.x, PY + sp.y, sp.z);
+  searchGroup.add(m);
+  return m;
+});
+
+/* --- SCENE 7: Detail Backdrop + Floating Glass Sheet + Episode Tiles + Play CTA --- */
 const detailGroup = new THREE.Group();
 detailGroup.visible = false;
 scene.add(detailGroup);
 
-const detailCanvas = document.createElement('canvas');
-detailCanvas.width = 720; detailCanvas.height = 1280;
-const dCtx = detailCanvas.getContext('2d');
-const detailTex = new THREE.CanvasTexture(detailCanvas);
-detailTex.colorSpace = THREE.SRGBColorSpace;
-const detailMesh = makeMorphPlane(PW, PH, detailTex, true);
-detailMesh.position.set(PANEL_X, PANEL_Y, 0);
-detailGroup.add(detailMesh);
+const detailBackdrop = makeCanvasCard(4.9, 3.0, 680, 416, (ctx, w, h) => {
+  drawAbstractPoster(ctx, 0, 0, w, h, 0, '', '');
+  ctx.fillStyle = 'rgba(10, 16, 27, 0.38)';
+  ctx.fillRect(0, 0, w, h);
+}, { depth: 0.06, sideColor: 0x0a101b, emissiveIntensity: 0.48 });
+detailBackdrop.position.set(PX, PY + 2.35, -0.15);
+detailGroup.add(detailBackdrop);
 
-function drawDetail(sheetLift, selectedEp, playMorphAmt) {
-  dCtx.fillStyle = '#0a101b';
-  dCtx.fillRect(0, 0, 720, 1280);
+const detailSheet = makeCanvasCard(4.9, 6.2, 680, 860, (ctx, w, h) => {
+  ctx.fillStyle = 'rgba(243, 248, 243, 0.96)';
+  roundRectPath(ctx, 0, 0, w, h, 38);
+  ctx.fill();
+  ctx.fillStyle = '#bccdc2';
+  roundRectPath(ctx, 290, 18, 100, 8, 4);
+  ctx.fill();
+  ctx.fillStyle = '#18231d';
+  ctx.font = '800 38px Inter, sans-serif';
+  ctx.fillText('Senja di Kota', 186, 86);
+  ctx.fillStyle = '#c3ecd7';
+  roundRectPath(ctx, 186, 106, 146, 38, 19);
+  ctx.fill();
+  ctx.fillStyle = '#073c2a';
+  ctx.font = '700 20px Inter, sans-serif';
+  ctx.fillText('Episode 9', 208, 132);
+  ctx.fillStyle = '#795900';
+  ctx.font = '700 21px Inter, sans-serif';
+  ctx.fillText('★ 8.7  •  Drama, Misteri', 186, 178);
+  ctx.fillStyle = '#18231d';
+  ctx.font = '800 24px Inter, sans-serif';
+  ctx.fillText('Daftar Episode', 32, 342);
+  ctx.fillStyle = '#45584b';
+  ctx.font = '700 20px Inter, sans-serif';
+  ctx.fillText('Penyedia streaming: Sumber A • HD', 32, 560);
+  ctx.fillStyle = '#18231d';
+  ctx.font = '500 21px Inter, sans-serif';
+  ctx.fillText('Ketika lampu kota padam satu per satu, sebuah', 32, 608);
+  ctx.fillText('rekaman lama mengungkap rahasia di balik malam.', 32, 640);
+}, { depth: 0.08, sideColor: 0xc3ecd7, emissiveIntensity: 0.28, transparent: true, opacity: 0.96 });
+detailSheet.position.set(PX, PY - 1.15, 0.35);
+detailGroup.add(detailSheet);
 
-  // Top dark player backdrop
-  drawAbstractPoster(dCtx, 0, 0, 720, 410, 0, '', '');
-  dCtx.fillStyle = 'rgba(10, 16, 27, 0.45)';
-  dCtx.fillRect(0, 0, 720, 410);
+const detailThumb = makeCanvasCard(1.02, 1.42, 180, 250, (ctx, w, h) => {
+  drawAbstractPoster(ctx, 0, 0, w, h, 0, '', '');
+}, { depth: 0.08, sideColor: 0x2dd4bf, emissiveIntensity: 0.45 });
+detailThumb.position.set(PX - 1.65, PY + 1.15, 0.72);
+detailGroup.add(detailThumb);
 
-  // Top bar controls
-  dCtx.fillStyle = 'rgba(22, 32, 48, 0.8)';
-  roundRectPath(dCtx, 28, 32, 84, 42, 21);
-  dCtx.fill();
-  dCtx.fillStyle = '#f1f5fa';
-  dCtx.font = '700 20px Inter, sans-serif';
-  dCtx.fillText('←', 58, 60);
+const tontonBtn = makeCanvasCard(2.65, 0.56, 420, 88, (ctx, w, h) => {
+  ctx.fillStyle = '#0a6b52';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 42);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 30px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('▶  Tonton sekarang', w / 2, 55);
+}, { depth: 0.09, sideColor: 0x2dd4bf, emissive: 0x16a388, emissiveIntensity: 0.72 });
+tontonBtn.position.set(PX - 0.78, PY - 0.02, 0.88);
+detailGroup.add(tontonBtn);
 
-  roundRectPath(dCtx, 556, 32, 136, 42, 21);
-  dCtx.fill();
-  dCtx.fillText('Sumber A', 576, 60);
-
-  // Glass Sheet rising from bottom
-  const sheetY = lerp(960, 355, easeIn(sheetLift));
-  dCtx.fillStyle = '#f3f8f3';
-  roundRectPath(dCtx, 0, sheetY, 720, 1280 - sheetY + 40, 34);
-  dCtx.fill();
-
-  // Drag handle
-  dCtx.fillStyle = '#bccdc2';
-  roundRectPath(dCtx, 320, sheetY + 16, 80, 7, 4);
-  dCtx.fill();
-
-  // Compact poster + metadata
-  drawAbstractPoster(dCtx, 32, sheetY + 42, 134, 186, 0, '', '');
-  dCtx.fillStyle = '#18231d';
-  dCtx.font = '800 34px Inter, sans-serif';
-  dCtx.fillText('Senja di Kota', 186, sheetY + 82);
-
-  dCtx.fillStyle = '#c3ecd7';
-  roundRectPath(dCtx, 186, sheetY + 100, 140, 36, 18);
-  dCtx.fill();
-  dCtx.fillStyle = '#073c2a';
-  dCtx.font = '700 19px Inter, sans-serif';
-  dCtx.fillText(`Episode ${selectedEp}`, 206, sheetY + 125);
-
-  dCtx.fillStyle = '#795900';
-  dCtx.font = '700 20px Inter, sans-serif';
-  dCtx.fillText('★ 8.7  •  Drama, Misteri', 186, sheetY + 170);
-
-  // Action row: Tonton sekarang (morphs to Player) + Heart + Download
-  const btnW = lerp(390, 680, playMorphAmt);
-  const btnH = lerp(64, 420, playMorphAmt);
-  const btnX = lerp(32, 20, playMorphAmt);
-  const btnY = lerp(sheetY + 252, 80, playMorphAmt);
-  dCtx.fillStyle = playMorphAmt > 0.4 ? '#0a101b' : '#0a6b52';
-  roundRectPath(dCtx, btnX, btnY, btnW, btnH, 22);
-  dCtx.fill();
-  if (playMorphAmt < 0.4) {
-    dCtx.fillStyle = '#ffffff';
-    dCtx.font = '800 24px Inter, sans-serif';
-    dCtx.fillText('▶  Tonton sekarang', btnX + 86, btnY + 41);
-  }
-
-  // Heart & Download square buttons
-  dCtx.fillStyle = '#dfeae1';
-  roundRectPath(dCtx, 442, sheetY + 252, 72, 64, 20);
-  dCtx.fill();
-  roundRectPath(dCtx, 530, sheetY + 252, 72, 64, 20);
-  dCtx.fill();
-  dCtx.fillStyle = '#0a6b52';
-  dCtx.font = '700 28px Inter, sans-serif';
-  dCtx.fillText('♥', 466, sheetY + 294);
-  dCtx.fillText('↓', 557, sheetY + 294);
-
-  // 6-column episode grid
-  dCtx.fillStyle = '#18231d';
-  dCtx.font = '800 23px Inter, sans-serif';
-  dCtx.fillText('Daftar Episode', 32, sheetY + 360);
-
-  for (let i = 0; i < 12; i++) {
-    const c = i % 6;
-    const r = Math.floor(i / 6);
-    const ex = 32 + c * 112;
-    const ey = sheetY + 382 + r * 72;
-    const active = i + 1 === selectedEp;
-    dCtx.fillStyle = active ? '#0a6b52' : '#dfeae1';
-    roundRectPath(dCtx, ex, ey, 96, 56, 14);
-    dCtx.fill();
-    dCtx.fillStyle = active ? '#ffffff' : '#18231d';
-    dCtx.font = '700 22px Inter, sans-serif';
-    dCtx.textAlign = 'center';
-    dCtx.fillText(String(i + 1), ex + 48, ey + 36);
-  }
-  dCtx.textAlign = 'left';
-
-  // Provider + Synopsis
-  dCtx.fillStyle = '#45584b';
-  dCtx.font = '700 20px Inter, sans-serif';
-  dCtx.fillText('Penyedia streaming: Sumber A • HD', 32, sheetY + 558);
-  dCtx.fillStyle = '#18231d';
-  dCtx.font = '500 20px Inter, sans-serif';
-  dCtx.fillText('Ketika lampu kota padam satu per satu, sebuah', 32, sheetY + 602);
-  dCtx.fillText('rekaman lama mengungkap rahasia di balik malam.', 32, sheetY + 632);
-
-  detailTex.needsUpdate = true;
+// 12 Separate Episode Tiles (z = +0.58..+0.72)
+const epTiles = [];
+for (let i = 0; i < 12; i++) {
+  const active = i + 1 === 9;
+  const tile = makeCanvasCard(0.66, 0.42, 112, 72, (ctx, w, h) => {
+    ctx.fillStyle = active ? '#0a6b52' : '#dfeae1';
+    roundRectPath(ctx, 2, 2, w - 4, h - 4, 16);
+    ctx.fill();
+    ctx.fillStyle = active ? '#ffffff' : '#18231d';
+    ctx.font = '800 28px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i + 1), w / 2, 46);
+  }, { depth: 0.06, sideColor: active ? 0x2dd4bf : 0xc3ecd7, emissiveIntensity: active ? 0.6 : 0.25 });
+  const c = i % 6;
+  const r = Math.floor(i / 6);
+  tile.position.set(PX - 1.88 + c * 0.75, PY - 0.92 - r * 0.54, active ? 0.72 : 0.58);
+  detailGroup.add(tile);
+  epTiles.push(tile);
 }
 
-/* --- Scene 8: Fullscreen Player --- */
+/* --- SCENE 8: Fullscreen Player + Floating Controls Layer --- */
 const playerGroup = new THREE.Group();
 playerGroup.visible = false;
 scene.add(playerGroup);
 
-const playerCanvas = document.createElement('canvas');
-playerCanvas.width = 720; playerCanvas.height = 1280;
-const plCtx = playerCanvas.getContext('2d');
-const playerTex = new THREE.CanvasTexture(playerCanvas);
-playerTex.colorSpace = THREE.SRGBColorSpace;
-const playerMesh = makeMorphPlane(PW, PH, playerTex, false);
-playerMesh.position.set(PANEL_X, PANEL_Y, 0);
-playerGroup.add(playerMesh);
+const playerScreenCard = makeCanvasCard(4.8, 3.2, 720, 480, null, {
+  depth: 0.1, sideColor: 0x2dd4bf, emissive: 0x0e524a, emissiveIntensity: 0.55,
+});
+playerScreenCard.position.set(PX, PY + 0.25, 0.55);
+playerGroup.add(playerScreenCard);
 
-function drawPlayer(tLocal, shrinkAmt) {
-  plCtx.fillStyle = '#070b14';
-  plCtx.fillRect(0, 0, 720, 1280);
+const playerControlsBar = makeCanvasCard(4.5, 0.56, 680, 86, (ctx, w, h) => {
+  ctx.fillStyle = 'rgba(16, 25, 39, 0.92)';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 40);
+  ctx.fill();
+  const badges = ['1,15×', 'Subtitle', 'HQ', 'Mini Player ↙'];
+  badges.forEach((b, i) => {
+    ctx.fillStyle = i === 3 ? '#0a6b52' : '#243042';
+    roundRectPath(ctx, 20 + i * 162, 16, 146, 54, 27);
+    ctx.fill();
+    ctx.fillStyle = '#f1f5fa';
+    ctx.font = '700 22px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(b, 93 + i * 162, 51);
+  });
+}, { depth: 0.07, sideColor: 0x2dd4bf, emissiveIntensity: 0.45 });
+playerControlsBar.position.set(PX, PY - 1.75, 1.05);
+playerGroup.add(playerControlsBar);
 
-  // Animated abstract film frame
-  const g = plCtx.createLinearGradient(0, 260, 720, 960);
+function updatePlayerScreen(tLocal) {
+  const { ctx, tex, canvas } = playerScreenCard.userData;
+  const w = canvas.width, h = canvas.height;
+  const g = ctx.createLinearGradient(0, 0, w, h);
   g.addColorStop(0, '#0c2338');
   g.addColorStop(0.5, '#0e524a');
   g.addColorStop(1, '#18142c');
-  plCtx.fillStyle = g;
-  plCtx.fillRect(24, 280, 672, 620);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
 
-  // Moving abstract light orb inside video
-  const ox = 360 + Math.sin(tLocal * 2.2) * 160;
-  const oy = 560 + Math.cos(tLocal * 1.7) * 90;
-  const og = plCtx.createRadialGradient(ox, oy, 10, ox, oy, 190);
-  og.addColorStop(0, 'rgba(45, 212, 191, 0.78)');
-  og.addColorStop(0.5, 'rgba(255, 213, 136, 0.28)');
+  const ox = w * 0.5 + Math.sin(tLocal * 2.2) * 180;
+  const oy = h * 0.48 + Math.cos(tLocal * 1.7) * 90;
+  const og = ctx.createRadialGradient(ox, oy, 10, ox, oy, 200);
+  og.addColorStop(0, 'rgba(45, 212, 191, 0.85)');
+  og.addColorStop(0.5, 'rgba(255, 213, 136, 0.30)');
   og.addColorStop(1, 'rgba(10, 16, 27, 0)');
-  plCtx.fillStyle = og;
-  plCtx.fillRect(24, 280, 672, 620);
+  ctx.fillStyle = og;
+  ctx.fillRect(0, 0, w, h);
 
-  // Top player controls
-  plCtx.fillStyle = 'rgba(22, 32, 48, 0.85)';
-  roundRectPath(plCtx, 28, 300, 180, 44, 22);
-  plCtx.fill();
-  plCtx.fillStyle = '#f1f5fa';
-  plCtx.font = '700 20px Inter, sans-serif';
-  plCtx.fillText('←  Senja di Kota', 46, 329);
-
-  roundRectPath(plCtx, 510, 300, 170, 44, 22);
-  plCtx.fill();
-  plCtx.fillStyle = '#2dd4bf';
-  plCtx.fillText('Mini Player ↙', 528, 329);
-
-  // Center play/pause
-  plCtx.fillStyle = 'rgba(22, 32, 48, 0.78)';
-  plCtx.beginPath();
-  plCtx.arc(360, 590, 52, 0, Math.PI * 2);
-  plCtx.fill();
-  plCtx.fillStyle = '#ffffff';
-  plCtx.font = '700 32px Inter, sans-serif';
-  plCtx.textAlign = 'center';
-  plCtx.fillText('⏸', 360, 602);
-  plCtx.textAlign = 'left';
-
-  // Single-line seek bar + badges
+  // Seek bar
   const prog = clamp01((tLocal % 3) / 3);
-  plCtx.fillStyle = 'rgba(255,255,255,0.22)';
-  roundRectPath(plCtx, 48, 820, 624, 8, 4);
-  plCtx.fill();
-  plCtx.fillStyle = '#2dd4bf';
-  roundRectPath(plCtx, 48, 820, 180 + prog * 360, 8, 4);
-  plCtx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  roundRectPath(ctx, 36, h - 48, w - 72, 10, 5);
+  ctx.fill();
+  ctx.fillStyle = '#2dd4bf';
+  roundRectPath(ctx, 36, h - 48, 160 + prog * 400, 10, 5);
+  ctx.fill();
 
-  const badges = ['1,15×', 'Subtitle', 'HQ', 'Sesuaikan'];
-  badges.forEach((b, i) => {
-    plCtx.fillStyle = 'rgba(36, 48, 66, 0.88)';
-    roundRectPath(plCtx, 48 + i * 158, 846, 144, 38, 19);
-    plCtx.fill();
-    plCtx.fillStyle = '#e8eff8';
-    plCtx.font = '600 18px Inter, sans-serif';
-    plCtx.textAlign = 'center';
-    plCtx.fillText(b, 120 + i * 158, 871);
-  });
-  plCtx.textAlign = 'left';
-
-  playerMesh.scale.setScalar(lerp(1, 0.58, easeMain(shrinkAmt)));
-  playerTex.needsUpdate = true;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 28px Inter, sans-serif';
+  ctx.fillText('Senja di Kota • Ep. 9', 36, 54);
+  tex.needsUpdate = true;
 }
 
-/* --- Scene 10: 5 Feature Cards (3D Flip) --- */
+/* --- SCENE 9: Floating Mini Player over Beranda (z = +1.35) --- */
+const miniPlayerCard = makeCanvasCard(2.35, 1.48, 400, 250, (ctx, w, h) => {
+  ctx.fillStyle = '#0a101b';
+  roundRectPath(ctx, 0, 0, w, h, 28);
+  ctx.fill();
+  drawAbstractPoster(ctx, 10, 10, w - 20, h - 66, 0, 'Senja di Kota', '');
+  ctx.fillStyle = '#e8eff8';
+  ctx.font = '700 20px Inter, sans-serif';
+  ctx.fillText('Ep. 9 • Diputar', 18, h - 22);
+  ctx.fillStyle = '#2dd4bf';
+  ctx.fillText('⏸   ⛶   ✕', w - 118, h - 22);
+}, { depth: 0.09, sideColor: 0x2dd4bf, emissive: 0x0e524a, emissiveIntensity: 0.55 });
+miniPlayerCard.visible = false;
+homeGroup.add(miniPlayerCard);
+
+/* --- SCENE 10: 5 Separated Feature Cards in Z-Depth --- */
 const featuresGroup = new THREE.Group();
 featuresGroup.visible = false;
 scene.add(featuresGroup);
@@ -1070,137 +1083,142 @@ const featureSpecs = [
 ];
 
 const featureMeshes = featureSpecs.map((spec, idx) => {
-  const c = document.createElement('canvas');
-  c.width = 640; c.height = 380;
-  const ctx = c.getContext('2d');
+  const m = makeCanvasCard(4.3, 2.45, 640, 368, (ctx, w, h) => {
+    ctx.fillStyle = '#111b2b';
+    roundRectPath(ctx, 6, 6, w - 12, h - 12, 32);
+    ctx.fill();
+    ctx.strokeStyle = spec.accent;
+    ctx.lineWidth = 5;
+    ctx.stroke();
 
-  ctx.fillStyle = '#111b2b';
-  roundRectPath(ctx, 8, 8, 624, 364, 32);
-  ctx.fill();
-  ctx.strokeStyle = spec.accent;
-  ctx.lineWidth = 4;
-  ctx.stroke();
+    ctx.fillStyle = spec.accent;
+    roundRectPath(ctx, 36, 38, 184, 44, 22);
+    ctx.fill();
+    ctx.fillStyle = '#08101a';
+    ctx.font = '800 21px Inter, sans-serif';
+    ctx.fillText(spec.badge, 56, 68);
 
-  ctx.fillStyle = spec.accent;
-  roundRectPath(ctx, 36, 40, 180, 42, 21);
-  ctx.fill();
-  ctx.fillStyle = '#08101a';
-  ctx.font = '800 20px Inter, sans-serif';
-  ctx.fillText(spec.badge, 56, 68);
+    ctx.fillStyle = '#f1f5fa';
+    ctx.font = '800 42px Inter, sans-serif';
+    ctx.fillText(spec.title, 36, 166);
+    ctx.fillStyle = '#c6d3e2';
+    ctx.font = '500 25px Inter, sans-serif';
+    ctx.fillText(spec.sub, 36, 222);
 
-  ctx.fillStyle = '#f1f5fa';
-  ctx.font = '800 40px Inter, sans-serif';
-  ctx.fillText(spec.title, 36, 165);
-  ctx.fillStyle = '#c6d3e2';
-  ctx.font = '500 25px Inter, sans-serif';
-  ctx.fillText(spec.sub, 36, 222);
-
-  // Subtle MoviRo icon watermark
-  ctx.globalAlpha = 0.22;
-  ctx.drawImage(iconImg, 500, 240, 96, 96);
-  ctx.globalAlpha = 1;
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const m = makeMorphPlane(4.4, 2.6, tex, true);
-  m.position.set(PANEL_X, PANEL_Y + (2 - idx) * 0.28, -idx * 0.12);
+    ctx.globalAlpha = 0.24;
+    ctx.drawImage(iconImg, 502, 236, 94, 94);
+    ctx.globalAlpha = 1;
+  }, { depth: 0.10, sideColor: 0x2dd4bf, emissiveIntensity: 0.42 });
   featuresGroup.add(m);
   return m;
 });
 
-/* --- Scene 11: Logo + Android Badge + CTA (Coalesce Morph) --- */
+/* --- SCENE 11: Multi-Layer Logo Finale (Coalesce Morph) --- */
 const logoGroup = new THREE.Group();
 logoGroup.visible = false;
 scene.add(logoGroup);
 
-const logoCanvas = document.createElement('canvas');
-logoCanvas.width = 720; logoCanvas.height = 1040;
-const lCtx = logoCanvas.getContext('2d');
-const logoTex = new THREE.CanvasTexture(logoCanvas);
-logoTex.colorSpace = THREE.SRGBColorSpace;
-const logoMesh = makeMorphPlane(4.6, 6.65, logoTex, true);
-logoMesh.position.set(PANEL_X, PANEL_Y + 0.1, 0);
-logoGroup.add(logoMesh);
+const logoBackCard = makeCanvasCard(4.5, 6.2, 680, 936, (ctx, w, h) => {
+  ctx.fillStyle = '#0c1524';
+  roundRectPath(ctx, 10, 10, w - 20, h - 20, 44);
+  ctx.fill();
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+}, { depth: 0.08, sideColor: 0x2dd4bf, emissiveIntensity: 0.35 });
+logoBackCard.position.set(PX, PY + 0.1, 0);
+logoGroup.add(logoBackCard);
 
-function drawLogoCard(pulse) {
-  lCtx.fillStyle = '#0c1524';
-  roundRectPath(lCtx, 12, 12, 696, 1016, 44);
-  lCtx.fill();
-  lCtx.strokeStyle = '#2dd4bf';
-  lCtx.lineWidth = 4;
-  lCtx.stroke();
+// Floating Splash Cat Plane (z = +0.55)
+const logoCatPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.6, 2.6),
+  new THREE.MeshBasicMaterial({
+    map: (() => {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      c.getContext('2d').drawImage(splashCatImg, 0, 0, 512, 512);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })(),
+    transparent: true,
+  })
+);
+logoCatPlane.position.set(PX, PY + 1.45, 0.55);
+logoGroup.add(logoCatPlane);
 
-  // Splash cat artwork
-  lCtx.drawImage(splashCatImg, 160, 74, 400, 400);
+// Floating Brand + Tagline Card (z = +0.75)
+const logoTitlePlane = makeCanvasCard(3.8, 1.35, 580, 206, (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(iconImg, 76, 16, 92, 92);
+  ctx.fillStyle = '#f1f5fa';
+  ctx.font = '900 72px Inter, sans-serif';
+  ctx.fillText('MoviRo', 188, 86);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#c3ecd7';
+  ctx.font = '700 32px Inter, sans-serif';
+  ctx.fillText('Satu layar, semua tontonanmu.', w / 2, 164);
+}, { depth: 0.02, transparent: true, emissiveIntensity: 0.55 });
+logoTitlePlane.position.set(PX, PY - 0.35, 0.75);
+logoGroup.add(logoTitlePlane);
 
-  // MoviRo Icon + Title
-  lCtx.drawImage(iconImg, 180, 500, 92, 92);
-  lCtx.fillStyle = '#f1f5fa';
-  lCtx.font = '900 68px Inter, sans-serif';
-  lCtx.fillText('MoviRo', 292, 568);
+// Floating Android Badge (z = +0.92)
+const androidBadge = makeCanvasCard(2.1, 0.44, 320, 68, (ctx, w, h) => {
+  ctx.fillStyle = '#182b3a';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 32);
+  ctx.fill();
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#2dd4bf';
+  ctx.font = '800 26px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('ANDROID APP', w / 2, 43);
+}, { depth: 0.06, sideColor: 0x2dd4bf, emissiveIntensity: 0.55 });
+androidBadge.position.set(PX, PY - 1.35, 0.92);
+logoGroup.add(androidBadge);
 
-  // Tagline
-  lCtx.textAlign = 'center';
-  lCtx.fillStyle = '#c3ecd7';
-  lCtx.font = '700 32px Inter, sans-serif';
-  lCtx.fillText('Satu layar, semua tontonanmu.', 360, 650);
-
-  // Android Badge
-  lCtx.fillStyle = '#182b3a';
-  roundRectPath(lCtx, 220, 700, 280, 54, 27);
-  lCtx.fill();
-  lCtx.strokeStyle = '#2dd4bf';
-  lCtx.lineWidth = 2;
-  lCtx.stroke();
-  lCtx.fillStyle = '#2dd4bf';
-  lCtx.font = '800 24px Inter, sans-serif';
-  lCtx.fillText('ANDROID APP', 360, 735);
-
-  // CTA Button
-  const s = 1 + pulse * 0.04;
-  lCtx.save();
-  lCtx.translate(360, 865);
-  lCtx.scale(s, s);
-  lCtx.fillStyle = '#0a6b52';
-  roundRectPath(lCtx, -210, -44, 420, 88, 44);
-  lCtx.fill();
-  lCtx.fillStyle = '#ffffff';
-  lCtx.font = '800 32px Inter, sans-serif';
-  lCtx.fillText('Download sekarang', 0, 12);
-  lCtx.restore();
-  lCtx.textAlign = 'left';
-
-  logoTex.needsUpdate = true;
-}
+// Floating CTA Pill (z = +1.10)
+const ctaPill = makeCanvasCard(3.1, 0.66, 460, 98, (ctx, w, h) => {
+  ctx.fillStyle = '#0a6b52';
+  roundRectPath(ctx, 2, 2, w - 4, h - 4, 46);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 34px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Download sekarang', w / 2, 61);
+}, { depth: 0.09, sideColor: 0x2dd4bf, emissive: 0x16a388, emissiveIntensity: 0.75 });
+ctaPill.position.set(PX, PY - 2.15, 1.10);
+logoGroup.add(ctaPill);
 
 /* ============================================================================
-   Kinetic Typography HUD (TikTok Safe Zone: y 210..1460, x 70..900)
+   Kinetic Typography HUD (TikTok Safe Zone)
    ============================================================================ */
 function drawKineticHUD(t) {
   hud.clearRect(0, 0, 1080, 1920);
   const cues = [
-    { a: 1.95, b: 4.75, l1: 'Mau nonton apa', l2: 'hari ini?', y: 310 },
-    { a: 5.05, b: 7.25, l1: 'Semua tontonanmu,', l2: 'satu tempat.', y: 245 },
-    { a: 7.45, b: 9.70, l1: 'Jelajahi katalog', l2: 'ekstensi pilihanmu.', y: 245 },
-    { a: 9.95, b: 12.15, l1: 'Cari cepat', l2: 'di sumber aktif.', y: 245 },
-    { a: 12.45, b: 15.10, l1: 'Pilih judul', l2: 'dalam sekejap.', y: 245 },
-    { a: 15.35, b: 18.05, l1: 'Detail rapi,', l2: 'episode tinggal pilih.', y: 245 },
-    { a: 18.30, b: 20.55, l1: 'Putar mulus', l2: 'tanpa ribet.', y: 245 },
-    { a: 20.80, b: 23.95, l1: 'Mini player tetap', l2: 'jalan sambil jelajah.', y: 245 },
+    { a: 1.95, b: 4.75, l1: 'Mau nonton apa', l2: 'hari ini?', y: 300 },
+    { a: 5.05, b: 7.25, l1: 'Semua tontonanmu,', l2: 'satu tempat.', y: 235 },
+    { a: 7.45, b: 9.70, l1: 'Jelajahi katalog', l2: 'ekstensi pilihanmu.', y: 235 },
+    { a: 9.95, b: 12.15, l1: 'Cari cepat', l2: 'di sumber aktif.', y: 235 },
+    { a: 12.45, b: 15.10, l1: 'Pilih judul', l2: 'dalam sekejap.', y: 235 },
+    { a: 15.35, b: 18.05, l1: 'Detail rapi,', l2: 'episode tinggal pilih.', y: 235 },
+    { a: 18.30, b: 20.55, l1: 'Putar mulus', l2: 'tanpa ribet.', y: 235 },
+    { a: 20.80, b: 23.95, l1: 'Mini player tetap', l2: 'jalan sambil jelajah.', y: 235 },
   ];
 
   for (const c of cues) {
     if (t < c.a || t > c.b) continue;
     const enter = easeIn(seg(t, c.a, c.a + 0.35));
-    const exit = 1 - easeMain(seg(t, c.b - 0.30, c.b));
+    const exit = 1 - easeAE(seg(t, c.b - 0.30, c.b));
     const alpha = clamp01(enter * exit);
-    const dy = lerp(24, 0, enter);
+    const dy = lerp(26, 0, enter);
 
     hud.save();
     hud.globalAlpha = alpha;
-    hud.shadowColor = 'rgba(0, 0, 0, 0.72)';
-    hud.shadowBlur = 18;
-    hud.shadowOffsetY = 4;
+    hud.shadowColor = 'rgba(0, 0, 0, 0.78)';
+    hud.shadowBlur = 20;
+    hud.shadowOffsetY = 5;
 
     hud.fillStyle = '#f8fafc';
     hud.font = '800 56px Inter, sans-serif';
@@ -1219,12 +1237,16 @@ function drawKineticHUD(t) {
 function seek(t) {
   t = Math.max(0, Math.min(DURATION, t));
 
-  // Global fade in / out
   const fadeIn = 1 - seg(t, 0.0, 0.45);
   const fadeOut = seg(t, 29.55, 30.0);
   fadeEl.style.opacity = String(Math.max(fadeIn, fadeOut));
 
-  // Reset all scene groups (strict visibility rule)
+  // Animate Far-Layer Bokeh Parallax
+  bokehList.forEach(b => {
+    b.mesh.position.y = b.baseY + Math.sin(t * b.speed + b.phase) * 0.35;
+  });
+
+  // Strict visibility reset
   deskGroup.visible = false;
   homeGroup.visible = false;
   searchGroup.visible = false;
@@ -1232,133 +1254,208 @@ function seek(t) {
   playerGroup.visible = false;
   featuresGroup.visible = false;
   logoGroup.visible = false;
+  miniPlayerCard.visible = false;
 
-  // 1. Desk + Cat + Phone (0.00 - 4.92) & Zoom-out loop (27.80 - 30.00)
+  // 1. Desk + Cat + Phone (0.00 - 5.05) & Loop Zoom-Out (27.60 - 30.00)
   if (t < 5.05 || t >= 27.60) {
     deskGroup.visible = true;
+    // Natural cat breathing + ear twitch + tail sway
+    body.scale.set(0.95 + Math.sin(t * 2.1) * 0.015, 1.18 + Math.sin(t * 2.1) * 0.018, 1.12);
+    tail.rotation.y = Math.sin(t * 1.9) * 0.14;
+    ears[0].rotation.x = Math.sin(t * 4.2) * 0.04;
+    ears[1].rotation.x = Math.cos(t * 3.7) * 0.04;
 
-    // Grooming paw in Scene 1, paw tap off at 29.0s
     if (t < 5.05) {
-      const groom = Math.sin(t * 7.5) * 0.24;
+      const groom = Math.sin(t * 7.2) * 0.24;
       pawGroup.rotation.x = -0.35 + groom;
       headGroup.rotation.x = 0.12 + Math.sin(t * 3.8) * 0.06;
       headGroup.rotation.y = Math.sin(t * 1.4) * 0.14;
       const wake = easeIn(seg(t, 1.92, 2.25));
       const notif = easeOutBack(seg(t, 1.97, 2.45));
       drawPhoneScreen(wake, notif);
-      phoneScreen.material.emissiveIntensity = wake * 0.85;
-      screenGlow.intensity = wake * 4.5;
+      phoneScreen.material.emissiveIntensity = wake * 0.9;
+      screenGlow.intensity = wake * 5.2;
     } else {
       const tap = Math.sin(seg(t, 28.85, 29.35) * Math.PI);
       pawGroup.position.set(lerp(0.45, 1.25, tap), lerp(0.55, 0.18, tap), lerp(0.65, 0.72, tap));
       const offAmt = 1 - seg(t, 29.10, 29.35);
       drawPhoneScreen(offAmt, 0);
-      phoneScreen.material.emissiveIntensity = offAmt * 0.65;
-      screenGlow.intensity = offAmt * 3.2;
+      phoneScreen.material.emissiveIntensity = offAmt * 0.7;
+      screenGlow.intensity = offAmt * 3.4;
     }
   }
 
-  // Camera & Scene orchestration
+  // Camera & Separated Layer Orchestration
   if (t < 2.95) {
-    // Scene 1: Night desk push-in
-    const p = easeMain(seg(t, 0, 2.95));
-    camera.position.set(lerp(-0.4, 0.5, p), lerp(2.2, 2.5, p), lerp(5.4, 4.1, p));
+    const p = easeAE(seg(t, 0, 2.95));
+    camera.position.set(lerp(-0.45, 0.52, p), lerp(2.25, 2.52, p), lerp(5.5, 4.0, p));
     camera.lookAt(lerp(-0.2, 0.45, p), lerp(0.75, 0.45, p), 0.1);
   } else if (t < 4.92) {
-    // Scene 2: Crane top-down dive into phone
-    const p = easeMain(seg(t, 2.95, 4.92));
-    camera.position.set(lerp(0.5, 1.05, p), lerp(2.5, 1.25, p), lerp(4.1, 0.82, p));
+    const p = easeAE(seg(t, 2.95, 4.92));
+    camera.position.set(lerp(0.52, 1.05, p), lerp(2.52, 1.25, p), lerp(4.0, 0.80, p));
     camera.lookAt(lerp(0.45, 1.05, p), lerp(0.45, 0.06, p), lerp(0.1, 0.55, p));
   } else if (t < 9.84) {
-    // Scene 3 & 4: Portal Zoom -> Beranda + Inertia Scroll
+    // Scene 3 & 4: Separated Beranda Objects with Staggered Z-Entrance + Parallax Orbit
     homeGroup.visible = true;
-    const enter = easeMain(seg(t, 4.92, 5.45));
-    homeMesh.morphTargetInfluences[0] = 1 - enter;
-    homeMesh.scale.setScalar(lerp(0.32, 1.0, enter));
+    const enter = easeIn(seg(t, 4.92, 5.65));
+    homeBase.morphTargetInfluences[0] = (1 - enter) * 0.8;
+    homeBase.scale.setScalar(lerp(0.45, 1.0, enter));
 
-    const scroll = easeMain(seg(t, 7.38, 9.65)) * 360;
-    const searchPulse = seg(t, 9.40, 9.84);
-    drawBeranda(scroll, searchPulse, 0, '');
+    // Staggered independent object motion
+    headerPill.position.z = lerp(-0.5, 0.35, easeIn(seg(t, 4.96, 5.45)));
+    searchBtnCard.position.z = lerp(-0.5, 0.58, easeOutBack(seg(t, 5.02, 5.55)));
+    sourceChips.forEach((c, i) => {
+      const cp = easeOutBack(seg(t, 5.05 + i * 0.07, 5.50 + i * 0.07));
+      c.scale.setScalar(lerp(0.2, 1.0, cp));
+      c.position.y = PY + 2.74 + Math.sin(t * 2.4 + i) * 0.03;
+    });
 
-    camera.position.set(PANEL_X, PANEL_Y, lerp(9.2, 9.8, seg(t, 4.92, 9.84)));
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    const scroll = easeAE(seg(t, 7.38, 9.65)) * 1.45;
+    heroCard.position.y = PY + 1.22 + scroll * 0.55;
+    heroCtaBtn.position.y = PY + 0.36 + scroll * 0.55;
+    bentoLeft.position.y = PY - 0.92 + scroll * 0.85;
+    bentoRight.position.y = PY - 0.92 + scroll * 0.95;
+    homePosters.forEach((m, i) => {
+      m.position.y = PY - 2.75 + scroll * 1.1 + Math.sin(t * 2.0 + i) * 0.04;
+    });
+
+    // Search button detaches & pulses forward just before Scene 5
+    const detach = easeAE(seg(t, 9.35, 9.84));
+    searchBtnCard.position.set(
+      lerp(PX + 1.85, PX + 1.72, detach),
+      lerp(PY + 3.45, PY + 3.25, detach),
+      lerp(0.58, 1.25, detach)
+    );
+    searchBtnCard.scale.setScalar(1 + detach * 0.22);
+
+    // Subtle parallax camera glide reveals 3D Z-layer separation!
+    const swayX = Math.sin(seg(t, 4.92, 9.84) * Math.PI) * 0.58;
+    camera.position.set(PX + swayX, PY + 0.12, lerp(9.4, 9.8, seg(t, 4.92, 9.84)));
+    camera.lookAt(PX, PY, 0.25);
   } else if (t < 15.25) {
-    // Scene 5 & 6: Search Icon Morphs -> Search Bar + Staggered Results
+    // Scene 5 & 6: Search Bar Morph + Staggered 3D Poster Results
     searchGroup.visible = true;
-    const morphIn = easeMain(seg(t, 9.84, 10.35));
-    searchMesh.morphTargetInfluences[0] = (1 - morphIn) * 0.7;
+    const morphIn = easeAE(seg(t, 9.84, 10.42));
+    searchBarCard.scale.set(lerp(0.18, 1.0, morphIn), 1, 1);
+    searchBarCard.position.x = lerp(PX + 1.75, PX, morphIn);
+    searchBarCard.morphTargetInfluences[0] = (1 - morphIn) * 0.6;
 
     const fullQ = 'Senja di Kota';
-    const chars = Math.floor(seg(t, 10.35, 11.85) * (fullQ.length + 1));
-    const popProg = seg(t, 12.30, 14.50);
-    drawSearch(morphIn, fullQ.slice(0, chars), popProg);
+    const chars = Math.floor(seg(t, 10.40, 11.85) * (fullQ.length + 1));
+    updateSearchBar(morphIn, fullQ.slice(0, chars));
 
-    // Subtle punch-in on selected poster at end
-    const zoom = easeMain(seg(t, 14.40, 15.25));
-    camera.position.set(PANEL_X, PANEL_Y, lerp(9.8, 8.6, zoom));
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    searchCards.forEach((m, i) => {
+      const p = easeOutBack(seg(t, 12.30 + i * 0.14, 12.80 + i * 0.14));
+      m.visible = p > 0.01;
+      m.scale.setScalar(lerp(0.3, 1.0, p));
+      m.rotation.y = lerp(0.45, Math.sin(t * 1.5 + i) * 0.04, clamp01(p));
+      if (i === 0) {
+        const lift = easeAE(seg(t, 14.35, 15.25));
+        m.position.z = lerp(0.65, 1.85, lift);
+        m.scale.setScalar(lerp(1.0, 1.18, lift));
+      }
+    });
+
+    const swayX = Math.sin(seg(t, 9.84, 15.25) * Math.PI) * -0.45;
+    camera.position.set(PX + swayX, PY, lerp(9.8, 8.7, easeAE(seg(t, 14.35, 15.25))));
+    camera.lookAt(PX, PY, 0.4);
   } else if (t < 18.20) {
-    // Scene 7: Poster Morphs -> Detail Backdrop + Glass Sheet
+    // Scene 7: Poster Morphs -> Detail Backdrop + Glass Sheet + Episode Cascade
     detailGroup.visible = true;
-    const morphIn = easeMain(seg(t, 15.25, 15.75));
-    detailMesh.morphTargetInfluences[0] = (1 - morphIn) * 0.85;
-    const sheetLift = seg(t, 15.40, 16.30);
-    const playMorph = seg(t, 17.75, 18.20);
-    drawDetail(sheetLift, 9, playMorph);
+    const morphIn = easeAE(seg(t, 15.25, 15.80));
+    detailBackdrop.morphTargetInfluences[0] = (1 - morphIn) * 0.75;
+    detailSheet.position.y = lerp(PY - 5.2, PY - 1.15, easeIn(seg(t, 15.35, 16.25)));
+    detailThumb.scale.setScalar(easeOutBack(seg(t, 15.55, 16.15)));
+    tontonBtn.scale.setScalar(easeOutBack(seg(t, 15.70, 16.30)));
 
-    camera.position.set(PANEL_X, PANEL_Y, lerp(8.6, 9.6, morphIn));
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    epTiles.forEach((tile, i) => {
+      const tp = easeOutBack(seg(t, 16.0 + i * 0.04, 16.4 + i * 0.04));
+      tile.visible = tp > 0.01;
+      tile.scale.setScalar(lerp(0.2, 1.0, tp));
+    });
+
+    // Tonton sekarang flies forward to morph into Player
+    const playFly = easeAE(seg(t, 17.70, 18.20));
+    tontonBtn.position.z = lerp(0.88, 2.2, playFly);
+    tontonBtn.scale.setScalar(lerp(1.0, 1.35, playFly));
+
+    const swayX = Math.sin(seg(t, 15.25, 18.20) * Math.PI) * 0.42;
+    camera.position.set(PX + swayX, PY, lerp(8.7, 9.6, morphIn));
+    camera.lookAt(PX, PY, 0.4);
   } else if (t < 20.66) {
-    // Scene 8: Tonton Sekarang Morphs -> Fullscreen Player
+    // Scene 8: Fullscreen Player + Floating Controls
     playerGroup.visible = true;
-    const expand = easeMain(seg(t, 18.20, 18.70));
-    playerMesh.morphTargetInfluences[0] = (1 - expand) * 0.75;
-    drawPlayer(t - 18.20, 0);
+    const expand = easeAE(seg(t, 18.20, 18.75));
+    playerScreenCard.morphTargetInfluences[0] = (1 - expand) * 0.8;
+    playerScreenCard.scale.setScalar(lerp(0.55, 1.0, expand));
+    playerControlsBar.position.y = lerp(PY - 2.6, PY - 1.75, easeIn(seg(t, 18.45, 18.95)));
+    updatePlayerScreen(t - 18.20);
 
-    camera.position.set(PANEL_X, PANEL_Y, lerp(9.6, 9.2, expand));
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    camera.position.set(PX + Math.sin((t - 18.2) * 1.4) * 0.25, PY, lerp(9.6, 9.1, expand));
+    camera.lookAt(PX, PY, 0.5);
   } else if (t < 24.10) {
-    // Scene 9: Fullscreen Player Morphs/Shrinks -> Mini Player over Beranda
+    // Scene 9: Player Morphs into Floating Mini Player over Scrolling Beranda
     homeGroup.visible = true;
-    const shrink = easeMain(seg(t, 20.66, 21.35));
-    const scroll = 120 + easeMain(seg(t, 21.40, 23.80)) * 280;
-    drawBeranda(scroll, 0, shrink, 'Senja di Kota');
+    miniPlayerCard.visible = true;
+    const shrink = easeAE(seg(t, 20.66, 21.35));
+    miniPlayerCard.position.set(
+      lerp(PX, PX + 1.15, shrink),
+      lerp(PY + 0.25, PY - 2.35, shrink),
+      lerp(0.6, 1.38, shrink)
+    );
+    miniPlayerCard.scale.setScalar(lerp(1.8, 1.0, shrink));
+    miniPlayerCard.rotation.y = lerp(0, -0.14, shrink);
 
-    camera.position.set(PANEL_X, PANEL_Y, 9.8);
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    const scroll = 0.4 + easeAE(seg(t, 21.35, 23.85)) * 1.1;
+    heroCard.position.y = PY + 1.22 + scroll * 0.55;
+    heroCtaBtn.position.y = PY + 0.36 + scroll * 0.55;
+    bentoLeft.position.y = PY - 0.92 + scroll * 0.85;
+    bentoRight.position.y = PY - 0.92 + scroll * 0.95;
+    homePosters.forEach((m, i) => {
+      m.position.y = PY - 2.75 + scroll * 1.1 + Math.sin(t * 2.0 + i) * 0.04;
+    });
+
+    camera.position.set(PX - Math.sin(seg(t, 20.66, 24.10) * Math.PI) * 0.45, PY, 9.8);
+    camera.lookAt(PX, PY, 0.5);
   } else if (t < 27.05) {
-    // Scene 10: 5 Feature Cards 3D Flip
+    // Scene 10: 5 Separated Feature Cards Flip in Z-Depth
     featuresGroup.visible = true;
     const slot = (t - 24.10) / 0.58;
     featureMeshes.forEach((m, idx) => {
-      const activeP = clamp01(slot - idx);
-      m.visible = activeP > 0.01 && slot < idx + 1.45;
-      const flip = easeOutBack(clamp01(activeP * 1.6));
-      m.rotation.y = lerp(-Math.PI * 0.48, 0, flip);
-      m.position.y = PANEL_Y + 0.35 + (idx - slot) * 0.35;
-      m.position.z = lerp(-1.5, 0.4, flip);
+      const p = clamp01(slot - idx);
+      m.visible = p > 0.01 && slot < idx + 1.55;
+      const flip = easeOutBack(clamp01(p * 1.55));
+      m.rotation.y = lerp(-Math.PI * 0.52, 0.06 * (idx % 2 === 0 ? 1 : -1), flip);
+      m.position.set(
+        PX + (idx - slot) * 0.18,
+        PY + 0.35 + (idx - slot) * 0.42,
+        lerp(-1.8, 0.65, flip) - (slot - idx) * 0.45
+      );
     });
-    camera.position.set(PANEL_X, PANEL_Y, 9.5);
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    camera.position.set(PX + Math.sin((t - 24.10) * 1.1) * 0.35, PY, 9.5);
+    camera.lookAt(PX, PY, 0.2);
   } else if (t < 27.85) {
-    // Scene 11a: Feature cards coalesce/morph into Logo + Android Badge + CTA
+    // Scene 11a: Coalesce Morph into Multi-Layer Logo Finale
     logoGroup.visible = true;
-    const morphIn = easeMain(seg(t, 27.05, 27.55));
-    logoMesh.morphTargetInfluences[0] = 1 - morphIn;
-    logoMesh.scale.setScalar(lerp(0.75, 1.0, morphIn));
-    drawLogoCard(Math.sin(t * 6) * 0.5 + 0.5);
+    const morphIn = easeAE(seg(t, 27.05, 27.55));
+    logoBackCard.morphTargetInfluences[0] = (1 - morphIn) * 0.8;
+    logoBackCard.scale.setScalar(lerp(0.6, 1.0, morphIn));
+    logoCatPlane.position.z = lerp(-0.5, 0.55, easeOutBack(seg(t, 27.10, 27.55)));
+    logoTitlePlane.position.z = lerp(-0.5, 0.75, easeOutBack(seg(t, 27.16, 27.60)));
+    androidBadge.position.z = lerp(-0.5, 0.92, easeOutBack(seg(t, 27.22, 27.66)));
+    ctaPill.position.z = lerp(-0.5, 1.10, easeOutBack(seg(t, 27.28, 27.72)));
 
-    camera.position.set(PANEL_X, PANEL_Y, 9.6);
-    camera.lookAt(PANEL_X, PANEL_Y, 0);
+    camera.position.set(PX + Math.sin((t - 27.05) * 2.2) * 0.25, PY, 9.6);
+    camera.lookAt(PX, PY, 0.5);
   } else {
-    // Scene 11b: Zoom out back to night desk + paw tap off (seamless loop)
-    const p = easeMain(seg(t, 27.85, 29.85));
-    camera.position.set(lerp(0.2, -0.4, p), lerp(2.8, 2.2, p), lerp(1.6, 5.4, p));
+    // Scene 11b: Zoom out back to night desk + paw tap off
+    const p = easeAE(seg(t, 27.85, 29.85));
+    camera.position.set(lerp(0.2, -0.45, p), lerp(2.8, 2.25, p), lerp(1.6, 5.5, p));
     camera.lookAt(lerp(0.6, -0.2, p), lerp(0.2, 0.75, p), 0.1);
   }
 
   drawKineticHUD(t);
-  renderer.render(scene, camera);
+  composer.render();
 }
 
 window.__morphAnim = { seek };

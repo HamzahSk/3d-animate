@@ -2,15 +2,15 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<title>MoviRo Promo HP 30s v6 — Layout Aplikasi Asli, Portrait TikTok</title>
+<title>MoviRo Promo HP 30s v10 — Malam Lampu Tidur, Tekstur, Glow, Zoom</title>
 <style>
-  html,body{margin:0;padding:0;background:#e9f3ed;overflow:hidden}
+  html,body{margin:0;padding:0;background:#05070f;overflow:hidden}
   #stage{position:relative;width:1080px;height:1920px}
   canvas{display:block}
   #composite{position:absolute;inset:0}
   #vignette{position:absolute;inset:0;pointer-events:none;
-    background:radial-gradient(ellipse at 46% 42%,transparent 58%,rgba(20,60,45,.18) 100%)}
-  #fade{position:absolute;inset:0;background:#e9f3ed;pointer-events:none;opacity:1}
+    background:radial-gradient(ellipse at 34% 36%,rgba(255,176,92,.14) 0%,transparent 46%,rgba(0,0,0,.55) 100%)}
+  #fade{position:absolute;inset:0;background:#05070f;pointer-events:none;opacity:1}
 </style>
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
 </head>
@@ -62,7 +62,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.0;
 stage.prepend(renderer.domElement);
 const comp = document.createElement('canvas');
 comp.width = 1080; comp.height = 1920; comp.id = 'composite';
@@ -70,17 +70,27 @@ stage.insertBefore(comp, document.getElementById('vignette'));
 const compCtx = comp.getContext('2d');
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xe9f3ed);
+scene.background = new THREE.Color(0x05070f);
+scene.fog = new THREE.Fog(0x05070f, 18, 42);
 const camera = new THREE.PerspectiveCamera(48, 1080 / 1920, 0.05, 120);
-scene.add(new THREE.HemisphereLight(0xdfeaff, 0x1a2438, 1.05));
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
-sun.position.set(6, 12, 12); sun.castShadow = true;
+scene.add(new THREE.HemisphereLight(0x2a3a5f, 0x0a0c14, 0.55));
+/* Cahaya hangat lampu tidur dari luar frame kiri-atas: lampunya
+   sendiri TIDAK terlihat, hanya cahayanya. Bayangan jatuh
+   menjauhi cahaya ke kanan-bawah. */
+const sun = new THREE.DirectionalLight(0xffb36b, 3.1);
+sun.position.set(-7, 11, 9); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -8; sun.shadow.camera.right = 8;
 sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -8;
 scene.add(sun);
-const tealGlow = new THREE.PointLight(0x2dd4bf, 50, 26, 1.8);
-tealGlow.position.set(2, 3, 6); scene.add(tealGlow);
+const tealGlow = new THREE.PointLight(0x2dd4bf, 14, 22, 1.8);
+tealGlow.position.set(3, 2, 6); scene.add(tealGlow);
+const warmGlow = new THREE.PointLight(0xffa050, 90, 30, 1.9);
+warmGlow.position.set(-6.5, 4.5, 5); scene.add(warmGlow);
+const nightFill = new THREE.DirectionalLight(0x4a6aa8, 0.35);
+nightFill.position.set(8, 3, 6); scene.add(nightFill);
+const screenGlow = new THREE.PointLight(0xbfd9ff, 0, 12, 1.8);
+screenGlow.position.set(1.15, -1.2, 2.2); scene.add(screenGlow);
 
 /* Panel portrait: konten penting di zona aman TikTok
    (atas 150px, bawah 400px, kanan 140px kosong dari teks/tombol).
@@ -144,10 +154,17 @@ function drawPoster(g, x, y, w, h, i, label) {
     g.font = `800 ${Math.max(26, w * 0.15)}px system-ui, sans-serif`;
     g.fillText(label, x + 18, y + h - 24);
   }
+  // grain kanvas/film tipis di atas artwork poster
+  g.fillStyle = 'rgba(255,255,255,.05)';
+  for (let k = 0; k < 260; k++) g.fillRect(x + hash(k + i * 31) * w, y + hash(k + i * 17) * h, 2, 2);
+  g.fillStyle = 'rgba(0,0,0,.06)';
+  for (let k = 0; k < 200; k++) g.fillRect(x + hash(k + i * 13) * w, y + hash(k + i * 29) * h, 2, 2);
   g.restore();
 }
 function panelBase(g, w, h) {
   g.fillStyle = MINTBG; rr(g, 0, 0, w, h, 44); g.fill();
+  g.fillStyle = 'rgba(90,110,95,.045)';  // grain kertas halus
+  for (let k = 0; k < 1500; k++) g.fillRect(hash(k) * w, hash(k + 500) * h, 2, 2);
   g.strokeStyle = 'rgba(14,124,102,.30)'; g.lineWidth = 5;
   rr(g, 5, 5, w - 10, h - 10, 40); g.stroke();
 }
@@ -535,6 +552,55 @@ const woodTex = canvasTex(1024, 512, (g, w, h) => {
   }
 });
 woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(8, 2);
+/* Tekstur prosedural v7/v10: bulu lembut, metal brushed, blob
+   contact shadow menyatu, sprite glow halus. */
+const furTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#262a33'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5200; i++) {
+    const x = hash(i) * w, y = hash(i + 900) * h, len = 9 + hash(i + 7) * 20;
+    const dark = hash(i + 3) > .42;
+    g.strokeStyle = dark ? 'rgba(10,11,16,.55)' : 'rgba(96,104,122,.38)';
+    g.lineWidth = 1.1; g.beginPath();
+    g.moveTo(x, y); g.lineTo(x + (hash(i + 5) - .5) * 7, y + len); g.stroke();
+  }
+  for (let b = 0; b < 9; b++) {  // garis tabby samar
+    g.fillStyle = 'rgba(8,9,13,.34)';
+    g.fillRect(0, b * 62 + hash(b) * 18, w, 13 + hash(b + 2) * 10);
+  }
+});
+furTex.wrapS = furTex.wrapT = THREE.RepeatWrapping; furTex.repeat.set(2, 2);
+const brushedTex = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#1a1f2a'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) {
+    const y = hash(i + 40) * h;
+    g.strokeStyle = `rgba(190,205,230,${.03 + hash(i) * .09})`;
+    g.lineWidth = 1; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (hash(i + 2) - .5) * 3); g.stroke();
+  }
+});
+brushedTex.wrapS = brushedTex.wrapT = THREE.RepeatWrapping;
+const blobTex = canvasTex(256, 256, (g, w, h) => {
+  const gr = g.createRadialGradient(w/2, h/2, 8, w/2, h/2, w/2);
+  gr.addColorStop(0, 'rgba(0,0,0,.62)'); gr.addColorStop(.55, 'rgba(0,0,0,.34)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+const glowTex = canvasTex(256, 256, (g, w, h) => {
+  const gr = g.createRadialGradient(w/2, h/2, 4, w/2, h/2, w/2);
+  gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.4, 'rgba(255,255,255,.28)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+function contactShadow(w, h, opacity = .8) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, opacity, depthWrite: false }));
+  return m;
+}
+function softGlow(w, h, color, opacity) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, opacity,
+      depthWrite: false, blending: THREE.AdditiveBlending }));
+  return m;
+}
 
 /* ---------- pembangun objek ---------- */
 const specials = [], fades = [], pops = [];
@@ -547,7 +613,7 @@ function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
   const tex = canvasTex(1300, 150 * lines.length + 40, (g, w, h) => {
     g.clearRect(0, 0, w, h);
     g.textAlign = 'center';
-    g.shadowColor = 'rgba(255,255,255,.85)'; g.shadowBlur = 22; g.shadowOffsetY = 6;
+    g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 18; g.shadowOffsetY = 5;
     g.font = `800 ${size}px system-ui, sans-serif`;
     const maxW = Math.max(...lines.map(ln => g.measureText(ln).width));
     const fit = Math.min(1, 1220 / maxW);
@@ -561,7 +627,7 @@ function textPlane(text, width, { color = '#ffffff', size = 118 } = {}) {
 }
 /* Teks kinetic di zona aman: tengah-kiri, di atas panel */
 function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
-  const m = textPlane(text, width, { size: 104, color: '#0a4f40' });
+  const m = textPlane(text, width, { size: 104, color: '#fff6e8' });
   m.position.set(PCX, y, 1.2); m.material.opacity = 0;
   parent.add(m);
   fades.push({ obj: m, inAt, outAt, baseY: y });
@@ -569,11 +635,17 @@ function kinetic(parent, text, inAt, outAt, width = 5.4, y = 4.75) {
 }
 function panelMesh(tex) {
   const grp = new THREE.Group();
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(PW + .2, PH + .2, .16),
-    new THREE.MeshStandardMaterial({ color: 0xcfe3d8, roughness: .5, metalness: .25 }));
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(PW + .22, PH + .22, .16),
+    new THREE.MeshStandardMaterial({ map: brushedTex, color: 0x9fb4cc, roughness: .38, metalness: .65 }));
   frame.castShadow = true;
-  const face = plane(PW, PH, tex); face.position.z = .1;
-  grp.add(frame, face);
+  /* contact shadow menyatu di belakang panel, bergeser kanan-bawah
+     menjauhi cahaya hangat kiri-atas; glow layar halus di sekeliling */
+  const shadow = contactShadow(PW + 1.7, PH + 1.7, .85);
+  shadow.position.set(.38, -.42, -.34);
+  const glow = softGlow(PW + 3.4, PH + 3.4, 0xffc98f, .16);
+  glow.position.set(-.3, .3, -.5);
+  const face = plane(PW, PH, tex, { color: 0xdcdcdc }); face.position.z = .1;
+  grp.add(glow, shadow, frame, face);
   grp.position.set(PCX, PCY, 0);
   return grp;
 }
@@ -584,8 +656,8 @@ function posterPlane(i, w = 1.55, h = 2.17, label) {
 
 /* ---------- kucing hitam stylized 3D ---------- */
 function buildCat() {
-  const fur = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: .92 });
-  const furLight = new THREE.MeshStandardMaterial({ color: 0x3a3f4a, roughness: .92 });
+  const fur = new THREE.MeshStandardMaterial({ map: furTex, color: 0xb9c0cf, roughness: .96 });
+  const furLight = new THREE.MeshStandardMaterial({ map: furTex, color: 0xd7dde9, roughness: .96 });
   const pink = new THREE.MeshStandardMaterial({ color: 0xe88ca0, roughness: .6 });
   const cat = new THREE.Group();
   const add = (geo, mat, x, y, z, parent = cat) => {
@@ -665,35 +737,71 @@ function animateGrooming(parts, t, strength = 1) {
 /* ---------- SCENE 1-2: meja, kucing, HP (0-4,92 + penutup) ---------- */
 const deskG = new THREE.Group(); scene.add(deskG);
 {
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(16, 24),
-    new THREE.MeshStandardMaterial({ color: 0xdfeee4, roughness: .95 }));
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(20, 26),
+    new THREE.MeshStandardMaterial({ color: 0x0b1020, roughness: .97 }));
   wall.position.set(0, 3, -4.5); wall.receiveShadow = true; deskG.add(wall);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(9, .34, 5.2),
+  const top = new THREE.Mesh(new THREE.BoxGeometry(13.5, .34, 6.2),
     new THREE.MeshStandardMaterial({ map: woodTex, roughness: .85 }));
   top.position.set(-.4, -2.35, 0); top.castShadow = top.receiveShadow = true; deskG.add(top);
-  [[-4.4, -2.1], [3.6, -2.1], [-4.4, 2.1], [3.6, 2.1]].forEach(([dx, dz]) => {
+  [[-6.2, -2.6], [5.4, -2.6], [-6.2, 2.6], [5.4, 2.6]].forEach(([dx, dz]) => {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(.4, 2.4, .4),
       new THREE.MeshStandardMaterial({ color: 0x5b3a1e, roughness: .9 }));
     leg.position.set(dx, -3.7, dz); deskG.add(leg);
   });
 }
+{ // kolam cahaya hangat di meja dari lampu tak terlihat
+  const pool = softGlow(11, 6.5, 0xffa050, .34);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(-2.4, -2.16, .2);
+  deskG.add(pool);
+  const catShadow = contactShadow(4.6, 3.4, .9);
+  catShadow.rotation.x = -Math.PI / 2; catShadow.position.set(-1.75, -2.15, .35);
+  deskG.add(catShadow);
+  const phoneShadow = contactShadow(3.4, 5.6, .9);
+  phoneShadow.rotation.x = -Math.PI / 2; phoneShadow.position.set(1.5, -2.15, .6);
+  deskG.add(phoneShadow);
+}
 const phone = new THREE.Group();
 {
-  const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, .16, 4.6),
-    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: .35, metalness: .4 }));
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.34, .17, 4.64),
+    new THREE.MeshStandardMaterial({ map: brushedTex, color: 0xaebdd2, roughness: .32, metalness: .7 }));
   body.castShadow = true;
-  const screen = plane(2.1, 4.2, lockTex);
-  screen.rotation.x = -Math.PI / 2; screen.position.y = .095;
-  phone.add(body, screen);
+  /* bezel hitam jelas mengelilingi layar */
+  const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.22, .05, 4.52),
+    new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: .28, metalness: .35 }));
+  bezel.position.y = .085;
+  /* layar MATI: hitam kaca, hanya pantulan cahaya hangat tipis */
+  const offTex = canvasTex(420, 900, (g, w, h) => {
+    g.fillStyle = '#020306'; g.fillRect(0, 0, w, h);
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, 'rgba(255,176,92,.20)'); gr.addColorStop(.35, 'rgba(255,176,92,0)');
+    gr.addColorStop(1, 'rgba(120,160,220,.07)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const offScreen = plane(2.02, 4.32, offTex, { transparent: false });
+  offScreen.rotation.x = -Math.PI / 2; offScreen.position.y = .112;
+  const screen = plane(2.02, 4.32, lockTex);
+  screen.rotation.x = -Math.PI / 2; screen.position.y = .118;
+  screen.material.opacity = 0;
+  /* punch-hole kamera di bezel atas */
+  const punch = new THREE.Mesh(new THREE.CircleGeometry(.055, 20),
+    new THREE.MeshBasicMaterial({ color: 0x0a1420 }));
+  punch.rotation.x = -Math.PI / 2; punch.position.set(0, .122, -2.02);
+  const punchRing = new THREE.Mesh(new THREE.RingGeometry(.055, .075, 20),
+    new THREE.MeshBasicMaterial({ color: 0x3a4658, side: THREE.DoubleSide }));
+  punchRing.rotation.x = -Math.PI / 2; punchRing.position.copy(punch.position);
+  const phoneGlow = softGlow(4.6, 7.2, 0x9fc4ff, 0);
+  phoneGlow.rotation.x = -Math.PI / 2; phoneGlow.position.y = .3;
+  phone.add(body, bezel, offScreen, screen, punch, punchRing, phoneGlow);
+  phone.userData.glow = phoneGlow;
   phone.position.set(1.15, -2.1, .35); phone.rotation.y = -.14;
   deskG.add(phone);
   phone.userData.screen = screen;
 }
 const catParts = buildCat();
 catParts.baseY = -2.18;
-catParts.cat.position.set(-1.95, -2.18, .1);
+catParts.cat.position.set(-2.15, -2.18, .05);
 catParts.cat.rotation.y = .5;
-catParts.cat.scale.setScalar(1.18);
+catParts.cat.scale.setScalar(1.62);  // kucing lebih besar dari HP
 deskG.add(catParts.cat);
 const notif = plane(3.9, 1.07, notifTex);
 notif.position.set(.95, -.55, .7); notif.rotation.x = -.42;
@@ -722,7 +830,12 @@ specials.push(t => {
   const k = seg(t, 4.45, 5.15);
   diveGlow.material.opacity = .18 * Math.sin(k * Math.PI);
   diveGlow.scale.setScalar(1 + 2.2 * k);
-  phone.userData.screen.material.opacity = 1 - .9 * seg(t, 4.7, 5.15) + .9 * seg(t, 28.8, 29.3);
+  /* HP mati dulu -> menyala saat ding notif 1,97 -> mati lagi di loop */
+  const phoneOn = seg(t, 1.97, 2.22) * (1 - seg(t, 29.35, 29.7));
+  phone.userData.screen.material.opacity =
+    phoneOn * (1 - .95 * seg(t, 4.7, 5.15)) + .95 * seg(t, 28.8, 29.3) * (1 - seg(t, 29.35, 29.7));
+  phone.userData.glow.material.opacity = .30 * phoneOn * (1 - seg(t, 4.7, 5.15));
+  screenGlow.intensity = 26 * phoneOn * (t < 6 || t > 28.6 ? 1 : .25);
   const rk = seg(t, 29.55, 30.0);
   ripple.material.opacity = .9 * (1 - rk) * seg(t, 29.55, 29.65);
   ripple.scale.setScalar(1 + 2.0 * rk);
@@ -872,6 +985,10 @@ const miniPopup = plane(3.35, 1.95, canvasTex(880, 512, (g, w, h) => {
   });
 }));
 miniPopup.position.set(.62, -2.55, 1.9);
+const miniShadow = contactShadow(4.1, 2.6, .8);
+miniShadow.position.set(.95, -2.9, 1.55); playerG.add(miniShadow);
+const miniGlow = softGlow(5.2, 3.6, 0x9fc4ff, .14);
+miniGlow.position.set(.62, -2.55, 1.45); playerG.add(miniGlow);
 miniPopup.material.opacity = 0;
 playerG.add(miniPopup);
 const playBtn = plane(2.1, 2.1, canvasTex(400, 400, (g) => {
@@ -903,6 +1020,8 @@ specials.push(t => {
   miniPopup.scale.setScalar(Math.max(.001, mp));
   miniPopup.material.opacity = seg(t, 21.95, 22.2);
   miniPopup.visible = t > 21.9;
+  miniShadow.visible = miniGlow.visible = t > 21.9;
+  miniShadow.material.opacity = .8 * seg(t, 21.95, 22.3);
 });
 
 /* ---------- SCENE 10: fitur flip 3D (24,10-27,05) ---------- */
@@ -935,7 +1054,11 @@ const featureCards = [];
     const face = plane(3.9, 5.2, tex);
     const back = plane(3.9, 5.2, backTex);
     back.position.z = -.03; back.rotation.y = Math.PI;
-    pivot.add(face, back);
+    const cardShadow = contactShadow(4.7, 6.0, .8);
+    cardShadow.position.set(.36, -.4, -.4);
+    const cardGlow = softGlow(6.2, 7.6, 0xffc98f, .13);
+    cardGlow.position.set(-.25, .25, -.55);
+    pivot.add(cardGlow, cardShadow, face, back);
     fiturG.add(pivot);
     featureCards.push(pivot);
   });
@@ -1035,12 +1158,12 @@ const KEYS = [
   [5.60, [0.2, 1.0, 13.9], [PCX, .2, 0], -2, 50],      // portal zoom masuk
   [7.38, [-0.2, .7, 14.2], [PCX, .15, 0], 1, 48],      // Beranda settle
   [9.84, [-0.2, .1, 13.9], [PCX, 0, 0], -2, 48],      // scroll: tilt turun
-  [10.60, [0.5, 1.4, 12.9], [PCX, .9, 0], 2, 50],     // punch-in ikon cari
+  [10.60, [0.6, 1.6, 11.4], [PCX, .9, 0], 2, 52],     // punch-in zoom ikon cari
   [12.30, [-0.2, .6, 14.0], [PCX, .1, 0], -1, 48],     // hasil stagger
-  [15.25, [-0.2, .7, 13.7], [PCX, .3, 0], 2, 49],      // poster jadi backdrop
+  [15.25, [-0.2, .8, 12.2], [PCX, .3, 0], 2, 51],      // zoom-in poster jadi backdrop
   [18.20, [-0.2, .6, 13.8], [PCX, .2, 0], -2, 48],     // detail -> player
-  [20.66, [0.2, .9, 13.4], [PCX, .4, 0], 1, 49],      // player
-  [22.60, [-0.2, .5, 14.6], [PCX, 0, 0], -2, 47],     // mini player pull-back
+  [20.66, [0.2, 1.0, 12.0], [PCX, .4, 0], 1, 51],      // zoom-in player/play
+  [22.60, [-0.2, .5, 15.2], [PCX, 0, 0], -2, 46],     // zoom-out mini player
   [24.10, [-0.2, .6, 14.0], [PCX, .1, 0], 2, 48],      // fitur flip
   [27.05, [-0.2, .7, 13.8], [PCX, .3, 0], -1, 48],     // logo
   [28.60, [-0.2, .7, 14.0], [PCX, .2, 0], 1, 48],      // logo settle
